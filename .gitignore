@@ -1,11 +1,7 @@
 __pycache__/
 .env
-.env.*
-*.pyc
-*.pyo
-*.pyd
-venv/
 .venv/
+venv/
 .idea/
 .vscode/
 node_modules/
