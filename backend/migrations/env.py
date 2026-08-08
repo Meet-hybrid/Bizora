@@ -26,7 +26,16 @@ if db_url:
 # for 'autogenerate' support
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
-target_metadata = None
+from pathlib import Path
+import os, sys
+# Make backend/src importable so domain models can be imported for autogenerate
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'src')))
+try:
+    from domain.models import Base
+    target_metadata = Base.metadata
+except Exception:
+    # Fallback if import fails in some environments
+    target_metadata = None
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
