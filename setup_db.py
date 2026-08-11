@@ -1,33 +1,36 @@
 #!/usr/bin/env python
-"""Setup script to create the bizora database."""
+"""Create the Bizora database in PostgreSQL (idempotent).
 
-import pymysql
+Reads DATABASE_URL from .env, connects to the default 'postgres' database,
+and creates the target database if it doesn't exist yet.
+"""
+
 import os
-from dotenv import load_dotenv
 from urllib.parse import unquote
 
-# Load .env
+import psycopg2
+from dotenv import load_dotenv
+
 load_dotenv()
 
-# Parse DATABASE_URL (format: mysql+pymysql://user:password@host:port/dbname)
+# Parse DATABASE_URL (format: postgresql+psycopg2://user:password@host:port/dbname)
 db_url = os.getenv("DATABASE_URL")
 if not db_url:
     print("ERROR: DATABASE_URL not set in .env")
     exit(1)
 
-# Simple parser
-# Expected format: mysql+pymysql://root:password@127.0.0.1:3306/bizora
 try:
-    parts = db_url.replace("mysql+pymysql://", "").split("@")
-    user_pass = parts[0].split(":")
-    user = user_pass[0]
-    password = unquote(":".join(user_pass[1:]))  # URL-decode and handle : in passwords
-    
-    host_port = parts[1].split("/")
-    host_db = host_port[0].split(":")
-    host = host_db[0]
-    port = int(host_db[1]) if len(host_db) > 1 else 3306
-    db_name = host_port[1]
+    body = db_url.split("://", 1)[1]
+    userinfo, hostinfo = body.rsplit("@", 1)
+    user = userinfo.split(":", 1)[0]
+    password = unquote(userinfo.split(":", 1)[1]) if ":" in userinfo else ""
+
+    hostport, db_name = hostinfo.rsplit("/", 1)
+    if ":" in hostport:
+        host, port = hostport.rsplit(":", 1)
+        port = int(port)
+    else:
+        host, port = hostport, 5432
 except Exception as e:
     print(f"ERROR parsing DATABASE_URL: {e}")
     exit(1)
@@ -35,24 +38,20 @@ except Exception as e:
 print(f"Connecting to {host}:{port} as {user}...")
 
 try:
-    # Connect to MySQL server (no database specified yet)
-    conn = pymysql.connect(
-        host=host,
-        port=port,
-        user=user,
-        password=password,
-        charset='utf8mb4'
-    )
-    cursor = conn.cursor()
-    
-    # Create database
-    sql = f"CREATE DATABASE IF NOT EXISTS {db_name} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-    print(f"Running: {sql}")
-    cursor.execute(sql)
-    conn.commit()
-    
-    print(f"✓ Database '{db_name}' created successfully!")
-    cursor.close()
+    # Connect to the always-present maintenance database
+    conn = psycopg2.connect(host=host, port=port, user=user, password=password, dbname="postgres")
+    conn.autocommit = True  # CREATE DATABASE cannot run inside a transaction
+    cur = conn.cursor()
+
+    cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (db_name,))
+    if cur.fetchone():
+        print(f"✓ Database '{db_name}' already exists — nothing to do.")
+    else:
+        # db_name is from our own .env, safe to interpolate
+        cur.execute(f'CREATE DATABASE "{db_name}"')
+        print(f"✓ Database '{db_name}' created successfully!")
+
+    cur.close()
     conn.close()
 except Exception as e:
     print(f"✗ ERROR: {e}")
