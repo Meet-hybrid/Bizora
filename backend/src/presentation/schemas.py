@@ -39,6 +39,14 @@ class TransactionCreate(BaseModel):
     _validate_occurred_at = field_validator("occurred_at")(_ensure_tz_aware)
 
 
+class ProfitLossOut(BaseModel):
+    """Profit/loss summary for a business, in integer minor units (cents)."""
+
+    sales_cents: int
+    expenses_cents: int
+    profit_cents: int
+
+
 class TransactionOut(BaseModel):
     """What the API returns.
 

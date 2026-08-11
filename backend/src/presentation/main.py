@@ -1,10 +1,13 @@
+from uuid import UUID
+
 from fastapi import Depends, FastAPI, HTTPException, status
 from sqlalchemy.orm import Session
 
+from application.services.finance import ProfitLoss, calculate_profit_loss
 from db.repositories import AccountRepository, BusinessRepository, TransactionRepository
 from db.session import get_db
 from domain.models import Transaction
-from presentation.schemas import TransactionCreate, TransactionOut
+from presentation.schemas import ProfitLossOut, TransactionCreate, TransactionOut
 
 app = FastAPI(title="Bizora API", version="0.1.0")
 
@@ -51,3 +54,17 @@ def create_transaction(payload: TransactionCreate, db: Session = Depends(get_db)
 
     transaction = Transaction(**payload.model_dump())
     return TransactionRepository(db).add(transaction)
+
+
+@app.get("/businesses/{business_id}/profit-loss", response_model=ProfitLossOut)
+def get_profit_loss(business_id: UUID, db: Session = Depends(get_db)) -> ProfitLoss:
+    """Profit/loss for a business: sales - expenses, in cents.
+
+    Full vertical slice: repository fetches the business's transactions from
+    Postgres, the pure calculate_profit_loss service computes the numbers.
+    """
+    if not BusinessRepository(db).get(business_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Business not found")
+
+    transactions = TransactionRepository(db).list_for_business(business_id)
+    return calculate_profit_loss(transactions)

@@ -1,9 +1,13 @@
 """Shared test fixtures.
 
 Strategy: real PostgreSQL (bizora_test) — mirrors production exactly
-(UUID, native enums, FK constraints all behave the same). The schema is
-dropped and recreated once per test session, and each test gets its own
-session that commits explicitly.
+(UUID, native enums, FK constraints all behave the same).
+
+Isolation model: function-scoped — the schema is dropped and recreated
+BEFORE EVERY TEST, and each test gets its own session that commits
+explicitly. This is deliberately stricter than create-once-per-session:
+no data can leak between tests, so failures are never "works in isolation,
+breaks in the suite" (that bug bit us once already with duplicate emails).
 """
 import os
 
@@ -29,6 +33,9 @@ def session():
     from db.session import engine
     from domain.models import Base
 
+    # NOTE: create_all builds ORM tables only. The business_profit view lives
+    # in the Alembic migration (not ORM metadata), so it does NOT exist in the
+    # test DB. Tests that need the view must create it here explicitly.
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
 
@@ -37,3 +44,36 @@ def session():
     db = SessionLocal()
     yield db
     db.close()
+
+
+@pytest.fixture()
+def business_chain(session):
+    """Seed the owner -> business -> account -> categories chain once.
+
+    Returns (user, business, account, sales_category, expense_category).
+    Shared by all API tests that need a business to transact against.
+    """
+    from domain.models import (
+        Account,
+        AccountType,
+        Business,
+        Category,
+        CategoryKind,
+        User,
+    )
+
+    owner = User(email="chain@bizora.dev", name="Chain Owner")
+    session.add(owner)
+    session.commit()
+
+    business = Business(owner_id=owner.id, name="Chain Shop")
+    session.add(business)
+    session.commit()
+
+    account = Account(business_id=business.id, name="Cash", type=AccountType.cash)
+    sales_cat = Category(business_id=business.id, name="Sales", kind=CategoryKind.income)
+    expense_cat = Category(business_id=business.id, name="Rent", kind=CategoryKind.expense)
+    session.add_all([account, sales_cat, expense_cat])
+    session.commit()
+
+    return owner, business, account, sales_cat, expense_cat

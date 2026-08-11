@@ -26,27 +26,19 @@ VALID_PAYLOAD = {
 }
 
 
-def _seed_business_and_account(session):
-    """Create the owner -> business -> account chain in the test DB."""
-    owner = User(email="tx@bizora.dev", name="Tx Owner")
-    session.add(owner)
-    session.commit()
-
-    business = Business(owner_id=owner.id, name="Tx Shop")
-    session.add(business)
-    session.commit()
-
-    account = Account(business_id=business.id, name="Cash", type=AccountType.cash)
-    session.add(account)
-    session.commit()
-    return business, account
+def _payload(business, account, **overrides):
+    return {
+        **VALID_PAYLOAD,
+        "business_id": str(business.id),
+        "account_id": str(account.id),
+        **overrides,
+    }
 
 
-def test_create_sale_transaction_returns_201_with_assigned_ids(session):
-    business, account = _seed_business_and_account(session)
+def test_create_sale_transaction_returns_201_with_assigned_ids(session, business_chain):
+    _, business, account, _, _ = business_chain
 
-    payload = {**VALID_PAYLOAD, "business_id": str(business.id), "account_id": str(account.id)}
-    response = TestClient(app).post("/transactions", json=payload)
+    response = TestClient(app).post("/transactions", json=_payload(business, account))
 
     assert response.status_code == 201
     data = response.json()
@@ -59,49 +51,33 @@ def test_create_sale_transaction_returns_201_with_assigned_ids(session):
     assert data["created_at"]
 
 
-def test_create_transaction_with_negative_amount_rejected(session):
-    business, account = _seed_business_and_account(session)
+def test_create_transaction_with_negative_amount_rejected(session, business_chain):
+    _, business, account, _, _ = business_chain
 
-    payload = {
-        **VALID_PAYLOAD,
-        "business_id": str(business.id),
-        "account_id": str(account.id),
-        "amount_cents": -100,
-    }
-    response = TestClient(app).post("/transactions", json=payload)
+    response = TestClient(app).post("/transactions", json=_payload(business, account, amount_cents=-100))
 
     assert response.status_code == 422
 
 
-def test_create_transaction_with_unknown_type_rejected(session):
-    business, account = _seed_business_and_account(session)
+def test_create_transaction_with_unknown_type_rejected(session, business_chain):
+    _, business, account, _, _ = business_chain
 
-    payload = {
-        **VALID_PAYLOAD,
-        "business_id": str(business.id),
-        "account_id": str(account.id),
-        "type": "lottery_win",
-    }
-    response = TestClient(app).post("/transactions", json=payload)
+    response = TestClient(app).post("/transactions", json=_payload(business, account, type="lottery_win"))
 
     assert response.status_code == 422
 
 
-def test_create_transaction_with_unknown_business_returns_404(session):
-    _seed_business_and_account(session)
-    payload = {
-        **VALID_PAYLOAD,
-        "business_id": str(uuid.uuid4()),
-        "account_id": str(uuid.uuid4()),
-    }
-    response = TestClient(app).post("/transactions", json=payload)
+def test_create_transaction_with_unknown_business_returns_404(session, business_chain):
+    response = TestClient(app).post(
+        "/transactions", json=_payload(Business(id=uuid.uuid4()), Account(id=uuid.uuid4()))
+    )
 
     assert response.status_code == 404
 
 
-def test_create_transaction_with_account_from_other_business_rejected(session):
+def test_create_transaction_with_account_from_other_business_rejected(session, business_chain):
     """An account must belong to the business on the transaction (finance integrity)."""
-    business_a, _ = _seed_business_and_account(session)
+    _, business_a, _, _, _ = business_chain  # fixture returns (owner, business, account, ...)
 
     # Second business with its own account
     owner_b = User(email="other@bizora.dev", name="Other Owner")
@@ -115,41 +91,27 @@ def test_create_transaction_with_account_from_other_business_rejected(session):
     session.commit()
 
     # business_a paired with business_b's account — must be rejected
-    payload = {
-        **VALID_PAYLOAD,
-        "business_id": str(business_a.id),
-        "account_id": str(account_b.id),
-    }
-    response = TestClient(app).post("/transactions", json=payload)
+    response = TestClient(app).post("/transactions", json=_payload(business_a, account_b))
 
     assert response.status_code == 422
 
 
-def test_create_transaction_with_naive_datetime_rejected(session):
+def test_create_transaction_with_naive_datetime_rejected(session, business_chain):
     """Timestamps must carry a timezone — naive ones are ambiguous (finance rule)."""
-    business, account = _seed_business_and_account(session)
+    _, business, account, _, _ = business_chain
 
-    payload = {
-        **VALID_PAYLOAD,
-        "business_id": str(business.id),
-        "account_id": str(account.id),
-        "occurred_at": "2026-08-11T12:00:00",  # no timezone offset
-    }
-    response = TestClient(app).post("/transactions", json=payload)
+    response = TestClient(app).post(
+        "/transactions", json=_payload(business, account, occurred_at="2026-08-11T12:00:00")
+    )
 
     assert response.status_code == 422
 
 
-def test_created_transaction_is_persisted_in_db(session):
+def test_created_transaction_is_persisted_in_db(session, business_chain):
     """Proof the row really landed — query it back through the repository."""
-    business, account = _seed_business_and_account(session)
+    _, business, account, _, _ = business_chain
 
-    payload = {
-        **VALID_PAYLOAD,
-        "business_id": str(business.id),
-        "account_id": str(account.id),
-    }
-    response = TestClient(app).post("/transactions", json=payload)
+    response = TestClient(app).post("/transactions", json=_payload(business, account))
     created_id = response.json()["id"]
 
     saved = TransactionRepository(session).get(UUID(created_id))
