@@ -1,0 +1,68 @@
+"""Pydantic schemas (Presentation layer).
+
+These are the request/response contracts of the API. FastAPI validates
+incoming JSON against *Create schemas automatically — that's where our
+422s come from (negative amount, unknown enum value, naive timestamp).
+"""
+from datetime import datetime
+from typing import Optional
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from domain.models import TransactionType
+
+
+def _ensure_tz_aware(value: datetime) -> datetime:
+    """Finance rule: a timestamp without a timezone is ambiguous.
+
+    Postgres stores TIMESTAMPTZ; a naive datetime would be silently
+    interpreted in the session timezone. Reject it instead.
+    """
+    if value.tzinfo is None:
+        raise ValueError("occurred_at must include a timezone offset (e.g. Z or +01:00)")
+    return value
+
+
+class TransactionCreate(BaseModel):
+    """What the client sends to POST /transactions."""
+
+    business_id: UUID
+    account_id: UUID
+    category_id: Optional[UUID] = None
+    type: TransactionType  # enum: FastAPI rejects unknown values -> 422
+    amount_cents: int = Field(gt=0, description="Money in integer minor units (cents)")
+    currency: str = Field(min_length=3, max_length=3)
+    occurred_at: datetime
+    description: Optional[str] = None
+
+    _validate_occurred_at = field_validator("occurred_at")(_ensure_tz_aware)
+
+
+class ProfitLossOut(BaseModel):
+    """Profit/loss summary for a business, in integer minor units (cents)."""
+
+    sales_cents: int
+    expenses_cents: int
+    profit_cents: int
+
+
+class TransactionOut(BaseModel):
+    """What the API returns.
+
+    Deliberately NOT inherited from TransactionCreate: output schemas must
+    not re-run input business rules (e.g. gt=0) on the read path.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    business_id: UUID
+    account_id: UUID
+    category_id: Optional[UUID] = None
+    type: TransactionType
+    amount_cents: int
+    currency: str
+    occurred_at: datetime
+    description: Optional[str] = None
+    created_at: datetime
