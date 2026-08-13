@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
+import AssistantPanel from '../components/AssistantPanel'
 import { formatDate, formatMoney, titleCase } from '../money'
 import type { Account, Business, Category, ProfitLoss, Transaction } from '../types'
 
@@ -117,6 +118,8 @@ export default function BusinessPage() {
           )}
         </section>
       </div>
+
+      <AssistantPanel businessId={business.id} />
 
       <section>
         <h3>Transactions</h3>

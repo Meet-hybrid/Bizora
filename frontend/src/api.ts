@@ -3,6 +3,7 @@
 // the FastAPI backend (see vite.config.ts).
 
 import type {
+  AssistantOut,
   Business,
   ProfitLoss,
   TokenOut,
@@ -87,4 +88,10 @@ export const api = {
 
   categories: (businessId: string) =>
     request<Category[]>(`/api/businesses/${businessId}/categories`),
+
+  assistant: (businessId: string, message: string) =>
+    request<AssistantOut>(`/api/businesses/${businessId}/assistant`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    }),
 }
