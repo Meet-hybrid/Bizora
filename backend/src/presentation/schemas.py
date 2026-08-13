@@ -13,11 +13,14 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from domain.models import TransactionType
 
 
-def _ensure_tz_aware(value: datetime) -> datetime:
+def ensure_tz_aware(value: datetime) -> datetime:
     """Finance rule: a timestamp without a timezone is ambiguous.
 
     Postgres stores TIMESTAMPTZ; a naive datetime would be silently
     interpreted in the session timezone. Reject it instead.
+
+    Shared by the write path (field validator) and the read path
+    (date filters on GET /transactions).
     """
     if value.tzinfo is None:
         raise ValueError("occurred_at must include a timezone offset (e.g. Z or +01:00)")
@@ -36,7 +39,7 @@ class TransactionCreate(BaseModel):
     occurred_at: datetime
     description: Optional[str] = None
 
-    _validate_occurred_at = field_validator("occurred_at")(_ensure_tz_aware)
+    _validate_occurred_at = field_validator("occurred_at")(ensure_tz_aware)
 
 
 class ProfitLossOut(BaseModel):
