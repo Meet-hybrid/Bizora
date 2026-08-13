@@ -45,6 +45,10 @@ def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
     try:
         yield db
+        # Safety-net commit: write endpoints already commit explicitly BEFORE
+        # returning (see the timing note in main.py), so this is normally a
+        # no-op. It exists so a future write path can't silently rely on this
+        # teardown — which runs AFTER the response is sent (FastAPI yield-deps).
         db.commit()
     except Exception:
         db.rollback()
