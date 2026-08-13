@@ -43,6 +43,16 @@ def _clean_optional_name(value):
     return value
 
 
+def _normalize_currency(value: str) -> str:
+    """Currency codes are ISO 4217: trim + uppercase at the edge.
+
+    ' usd ' becomes USD — case and padding are user error, not data.
+    Runs in mode="before" so length validation sees the clean value
+    (a whitespace-only code normalizes to "" and fails min_length).
+    """
+    return value.strip().upper()
+
+
 def ensure_tz_aware(value: datetime) -> datetime:
     """Finance rule: a timestamp without a timezone is ambiguous.
 
@@ -177,6 +187,21 @@ class TokenOut(BaseModel):
 
     access_token: str
     token_type: str = "bearer"
+
+
+class BusinessCreate(BaseModel):
+    """What the client sends to POST /businesses.
+
+    owner_id is NEVER accepted from the body — the authenticated user's
+    id from the token is authoritative, so a client cannot create a
+    business in someone else's name.
+    """
+
+    name: str = Field(min_length=1, max_length=255)
+    currency: str = Field(default="USD", min_length=3, max_length=3)
+
+    _validate_name = field_validator("name")(_ensure_non_blank_name)
+    _normalize_currency = field_validator("currency", mode="before")(_normalize_currency)
 
 
 class BusinessOut(BaseModel):
