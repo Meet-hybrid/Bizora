@@ -26,6 +26,7 @@ from presentation.schemas import (
     AccountOut,
     AssistantOut,
     AssistantRequest,
+    BusinessCreate,
     BusinessOut,
     CategoryCreate,
     CategoryOut,
@@ -138,6 +139,22 @@ def list_my_businesses(
     only businesses a user should ever see are the ones they own.
     """
     return BusinessRepository(db).list_for_owner(current_user.id)
+
+
+@app.post("/businesses", response_model=BusinessOut, status_code=201)
+def create_business(
+    payload: BusinessCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Business:
+    """Create a business owned by the authenticated user.
+
+    owner_id comes from the token, never the body — a client cannot
+    create a business in someone else's name. Same ownership rule as
+    everywhere else: the business is visible only to its owner.
+    """
+    business = Business(owner_id=current_user.id, **payload.model_dump())
+    return BusinessRepository(db).add(business)
 
 
 @app.post("/transactions", response_model=TransactionOut, status_code=201)
