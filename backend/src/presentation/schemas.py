@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from domain.models import AccountType, CategoryKind, TransactionType
 
@@ -21,6 +21,25 @@ def _ensure_non_blank_name(value: str) -> str:
     value = value.strip()
     if not value:
         raise ValueError("name must not be blank")
+    return value
+
+
+def _normalize_email(value: str) -> str:
+    """Emails are case-insensitive identifiers: trim + lowercase at the edge.
+
+    Runs in mode="before" so EmailStr validates the NORMALIZED value —
+    otherwise ' Founder@Bizora.dev ' would be rejected before we could
+    clean it. Storing canonical form makes duplicates impossible and
+    logins case-insensitive.
+    """
+    return value.strip().lower()
+
+
+def _clean_optional_name(value):
+    """Optional name: strip whitespace; a blank name becomes None (unset)."""
+    if isinstance(value, str):
+        value = value.strip()
+        return value or None
     return value
 
 
@@ -130,4 +149,42 @@ class CategoryOut(BaseModel):
     business_id: UUID
     name: str
     kind: CategoryKind
+    created_at: datetime
+
+
+class SignupRequest(BaseModel):
+    """What the client sends to POST /auth/signup."""
+
+    email: EmailStr = Field(max_length=320)
+    name: Optional[str] = Field(default=None, max_length=200)
+    password: str = Field(min_length=8, max_length=128, description="Minimum 8 characters")
+
+    _normalize_email = field_validator("email", mode="before")(_normalize_email)
+    _clean_name = field_validator("name", mode="before")(_clean_optional_name)
+
+
+class LoginRequest(BaseModel):
+    """What the client sends to POST /auth/login."""
+
+    email: EmailStr
+    password: str
+
+    _normalize_email = field_validator("email", mode="before")(_normalize_email)
+
+
+class TokenOut(BaseModel):
+    """Bearer token response for signup and login."""
+
+    access_token: str
+    token_type: str = "bearer"
+
+
+class UserOut(BaseModel):
+    """Public user profile — deliberately excludes hashed_password."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    email: str
+    name: Optional[str] = None
     created_at: datetime

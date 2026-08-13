@@ -6,20 +6,32 @@ from fastapi import Depends, FastAPI, HTTPException, Query, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from application.services.auth import DUMMY_HASH, create_access_token, hash_password, verify_password
 from application.services.finance import ProfitLoss, calculate_profit_loss
-from db.repositories import AccountRepository, BusinessRepository, CategoryRepository, TransactionRepository
+from db.repositories import (
+    AccountRepository,
+    BusinessRepository,
+    CategoryRepository,
+    TransactionRepository,
+    UserRepository,
+)
 from db.session import get_db
-from domain.models import Account, Business, Category, Transaction, TransactionType
+from domain.models import Account, Business, Category, Transaction, TransactionType, User
 from presentation.schemas import (
     AccountCreate,
     AccountOut,
     CategoryCreate,
     CategoryOut,
+    LoginRequest,
     ProfitLossOut,
+    SignupRequest,
+    TokenOut,
     TransactionCreate,
     TransactionOut,
+    UserOut,
     ensure_tz_aware,
 )
+from presentation.security import get_current_user
 
 app = FastAPI(title="Bizora API", version="0.1.0")
 
@@ -39,6 +51,54 @@ def _require_business(db: Session, business_id: UUID) -> Business:
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@app.post("/auth/signup", response_model=TokenOut, status_code=201)
+def signup(payload: SignupRequest, db: Session = Depends(get_db)) -> TokenOut:
+    """Create an account and return a bearer token (auto-login).
+
+    Duplicate emails are rejected by the DB unique constraint — no
+    check-then-insert race (same pattern as category names).
+    """
+    try:
+        user = User(
+            email=payload.email,
+            name=payload.name,
+            hashed_password=hash_password(payload.password),
+        )
+        UserRepository(db).add(user)
+    except IntegrityError:
+        db.rollback()
+        # Plain catch is correct here (unlike categories): users has no FK
+        # columns, so the email unique constraint is the ONLY IntegrityError
+        # an insert can raise. If FKs are added later, map precisely.
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "A user with this email already exists"
+        )
+    return TokenOut(access_token=create_access_token(user.id))
+
+
+@app.post("/auth/login", response_model=TokenOut)
+def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenOut:
+    """Exchange credentials for a bearer token.
+
+    One uniform message AND uniform timing for unknown email and wrong
+    password: the unknown-email path still runs an Argon2 verify against a
+    dummy hash, so response time cannot be used to enumerate emails.
+    """
+    user = UserRepository(db).get_by_email(payload.email)
+    if user is None or user.hashed_password is None:
+        verify_password(payload.password, DUMMY_HASH)  # burn equal time
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
+    if not verify_password(payload.password, user.hashed_password):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
+    return TokenOut(access_token=create_access_token(user.id))
+
+
+@app.get("/auth/me", response_model=UserOut)
+def me(current_user: User = Depends(get_current_user)) -> User:
+    """The authenticated user's profile — proves get_current_user works."""
+    return current_user
 
 
 @app.get("/businesses")

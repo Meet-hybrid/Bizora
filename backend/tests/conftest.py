@@ -16,6 +16,10 @@ os.environ.setdefault(
     "DATABASE_URL", "postgresql+psycopg2://meet:meet@localhost:5432/bizora_test"
 )
 
+# MUST be set before importing presentation.security — it reads SECRET_KEY at
+# import time (same pattern as DATABASE_URL). Tests never touch the real secret.
+os.environ.setdefault("SECRET_KEY", "test-secret-key-for-bizora-tests")
+
 import pytest
 from dotenv import load_dotenv
 
