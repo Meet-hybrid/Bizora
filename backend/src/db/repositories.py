@@ -71,14 +71,26 @@ class AccountRepository(BaseRepository[Account]):
     model = Account
 
     def list_for_business(self, business_id) -> List[Account]:
-        return self.db.query(Account).filter(Account.business_id == business_id).all()
+        # Alphabetical — reference lists (dropdowns) read best sorted by name.
+        return (
+            self.db.query(Account)
+            .filter(Account.business_id == business_id)
+            .order_by(Account.name)
+            .all()
+        )
 
 
 class CategoryRepository(BaseRepository[Category]):
     model = Category
 
     def list_for_business(self, business_id) -> List[Category]:
-        return self.db.query(Category).filter(Category.business_id == business_id).all()
+        # Alphabetical — reference lists (dropdowns) read best sorted by name.
+        return (
+            self.db.query(Category)
+            .filter(Category.business_id == business_id)
+            .order_by(Category.name)
+            .all()
+        )
 
 
 class TransactionRepository(BaseRepository[Transaction]):

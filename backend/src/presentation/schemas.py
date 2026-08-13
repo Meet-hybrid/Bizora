@@ -10,7 +10,18 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from domain.models import TransactionType
+from domain.models import AccountType, CategoryKind, TransactionType
+
+
+def _ensure_non_blank_name(value: str) -> str:
+    """Reference-data rule: a name must be actual text, not whitespace.
+
+    Strips surrounding whitespace so the DB stores clean data.
+    """
+    value = value.strip()
+    if not value:
+        raise ValueError("name must not be blank")
+    return value
 
 
 def ensure_tz_aware(value: datetime) -> datetime:
@@ -68,4 +79,55 @@ class TransactionOut(BaseModel):
     currency: str
     occurred_at: datetime
     description: Optional[str] = None
+    created_at: datetime
+
+
+class AccountCreate(BaseModel):
+    """What the client sends to POST /businesses/{id}/accounts.
+
+    business_id comes from the URL path, not the body.
+    """
+
+    name: str = Field(min_length=1, max_length=255)
+    type: AccountType  # enum: FastAPI rejects unknown values -> 422
+    opening_balance_cents: int = Field(default=0, description="Money in cents")
+
+    _validate_name = field_validator("name")(_ensure_non_blank_name)
+
+
+class AccountOut(BaseModel):
+    """What the API returns for an account (output schemas don't inherit
+    input rules — same principle as TransactionOut)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    business_id: UUID
+    name: str
+    type: AccountType
+    opening_balance_cents: int
+    created_at: datetime
+
+
+class CategoryCreate(BaseModel):
+    """What the client sends to POST /businesses/{id}/categories.
+
+    business_id comes from the URL path, not the body.
+    """
+
+    name: str = Field(min_length=1, max_length=255)
+    kind: CategoryKind  # income or expense — drives the profit/loss math
+
+    _validate_name = field_validator("name")(_ensure_non_blank_name)
+
+
+class CategoryOut(BaseModel):
+    """What the API returns for a category."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    business_id: UUID
+    name: str
+    kind: CategoryKind
     created_at: datetime

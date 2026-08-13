@@ -3,13 +3,18 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Query, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from application.services.finance import ProfitLoss, calculate_profit_loss
-from db.repositories import AccountRepository, BusinessRepository, TransactionRepository
+from db.repositories import AccountRepository, BusinessRepository, CategoryRepository, TransactionRepository
 from db.session import get_db
-from domain.models import Transaction, TransactionType
+from domain.models import Account, Business, Category, Transaction, TransactionType
 from presentation.schemas import (
+    AccountCreate,
+    AccountOut,
+    CategoryCreate,
+    CategoryOut,
     ProfitLossOut,
     TransactionCreate,
     TransactionOut,
@@ -17,6 +22,18 @@ from presentation.schemas import (
 )
 
 app = FastAPI(title="Bizora API", version="0.1.0")
+
+
+def _require_business(db: Session, business_id: UUID) -> Business:
+    """Every business-scoped endpoint needs this: fetch the business or 404.
+
+    Keeps the existence check in one place instead of duplicating the
+    same 3 lines across all endpoints.
+    """
+    business = BusinessRepository(db).get(business_id)
+    if business is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Business not found")
+    return business
 
 
 @app.get("/health")
@@ -46,8 +63,7 @@ def create_transaction(payload: TransactionCreate, db: Session = Depends(get_db)
     -> add via TransactionRepository (flush, no commit) -> get_db commits
     on success / rolls back on error.
     """
-    if not BusinessRepository(db).get(payload.business_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Business not found")
+    _require_business(db, payload.business_id)
     account = AccountRepository(db).get(payload.account_id)
     if account is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Account not found")
@@ -83,8 +99,7 @@ def list_transactions(
     have thousands of transactions; include account/category names in the
     response for a friendlier history UI.
     """
-    if not BusinessRepository(db).get(business_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Business not found")
+    _require_business(db, business_id)
 
     # Reuse the same timezone rule as the write path: naive filter values
     # are ambiguous and must be rejected, not silently misinterpreted.
@@ -107,6 +122,57 @@ def list_transactions(
     )
 
 
+@app.get("/businesses/{business_id}/accounts", response_model=list[AccountOut])
+def list_accounts(business_id: UUID, db: Session = Depends(get_db)) -> list[Account]:
+    """A business's accounts (where money physically lives), alphabetical."""
+    _require_business(db, business_id)
+    return AccountRepository(db).list_for_business(business_id)
+
+
+@app.post("/businesses/{business_id}/accounts", response_model=AccountOut, status_code=201)
+def create_account(
+    business_id: UUID, payload: AccountCreate, db: Session = Depends(get_db)
+) -> Account:
+    """Create an account (cash, bank, other) for a business."""
+    _require_business(db, business_id)
+    account = Account(business_id=business_id, **payload.model_dump())
+    return AccountRepository(db).add(account)
+
+
+@app.get("/businesses/{business_id}/categories", response_model=list[CategoryOut])
+def list_categories(business_id: UUID, db: Session = Depends(get_db)) -> list[Category]:
+    """A business's categories (income/expense labels), alphabetical."""
+    _require_business(db, business_id)
+    return CategoryRepository(db).list_for_business(business_id)
+
+
+@app.post("/businesses/{business_id}/categories", response_model=CategoryOut, status_code=201)
+def create_category(
+    business_id: UUID, payload: CategoryCreate, db: Session = Depends(get_db)
+) -> Category:
+    """Create a category (income/expense) for a business.
+
+    Duplicate names within the same business are rejected with 409 by the
+    DB unique constraint (uq_category_business_name). We let the database
+    enforce it rather than check-then-insert, which would race.
+    """
+    _require_business(db, business_id)
+    try:
+        category = Category(business_id=business_id, **payload.model_dump())
+        return CategoryRepository(db).add(category)
+    except IntegrityError as exc:
+        db.rollback()  # clear the failed transaction; the UoW rolls back too
+        # Only the per-business unique constraint means "duplicate name".
+        # Anything else (e.g. a concurrent FK race) must surface as a 500,
+        # not a misleading 409.
+        if "uq_category_business_name" not in str(exc.orig):
+            raise
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "A category with this name already exists for this business",
+        )
+
+
 @app.get("/businesses/{business_id}/profit-loss", response_model=ProfitLossOut)
 def get_profit_loss(business_id: UUID, db: Session = Depends(get_db)) -> ProfitLoss:
     """Profit/loss for a business: sales - expenses, in cents.
@@ -114,8 +180,7 @@ def get_profit_loss(business_id: UUID, db: Session = Depends(get_db)) -> ProfitL
     Full vertical slice: repository fetches the business's transactions from
     Postgres, the pure calculate_profit_loss service computes the numbers.
     """
-    if not BusinessRepository(db).get(business_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Business not found")
+    _require_business(db, business_id)
 
     transactions = TransactionRepository(db).list_for_business(business_id)
     return calculate_profit_loss(transactions)
