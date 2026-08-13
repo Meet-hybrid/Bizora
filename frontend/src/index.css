@@ -291,6 +291,9 @@ form button {
   font-variant-numeric: tabular-nums;
 }
 
+/* create-business form */
+
+.create-card {
 /* AI assistant chat panel */
 
 .chat {
@@ -299,6 +302,29 @@ form button {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 16px;
+  margin: 16px 0 8px;
+}
+
+.inline-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.inline-form label {
+  margin-bottom: 0;
+  flex: 1;
+  min-width: 180px;
+}
+
+.inline-form button {
+  margin-top: 0;
+  min-width: 110px;
+}
+
+.create-card .error {
+  margin-top: 12px;
 }
 
 .chat-log {

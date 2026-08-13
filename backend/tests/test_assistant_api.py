@@ -213,8 +213,8 @@ def test_build_business_context_contains_finance_snapshot(session, business_chai
     )
 
     assert "Chain Shop" in context
-    assert "500.00 USD" in context  # sale amount rendered from cents
-    assert "Profit: 350.00 USD" in context  # 500 - 150, computed from the data
+    assert "500.00 NGN" in context  # sale amount rendered from cents (fixture business defaults to NGN)
+    assert "Profit: 350.00 NGN" in context  # 500 - 150, computed from the data
     assert "sale" in context
     assert "Walk-in sale" in context
     assert "Sales" in context  # category names (not raw UUIDs)
@@ -227,7 +227,7 @@ def test_build_business_context_handles_empty_business(session, business_chain):
     context = build_business_context(business, [], [], [], calculate_profit_loss([]))
 
     assert "Chain Shop" in context
-    assert "0.00 USD" in context
+    assert "0.00 NGN" in context  # fixture business defaults to NGN
 
 
 # --- service: prompt + reply -----------------------------------------------

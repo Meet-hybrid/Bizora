@@ -77,6 +77,13 @@ export const api = {
 
   businesses: () => request<Business[]>('/api/businesses'),
 
+  createBusiness: (name: string, currency?: string) =>
+    request<Business>('/api/businesses', {
+      method: 'POST',
+      body: JSON.stringify({ name, currency }),
+    }),
+
+
   transactions: (businessId: string) =>
     request<Transaction[]>(`/api/businesses/${businessId}/transactions`),
 
