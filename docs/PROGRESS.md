@@ -5,7 +5,7 @@
 
 **Project:** Bizora — *Your AI Business Mentor*
 **Stack:** Python 3.12 / FastAPI / SQLAlchemy 2.0 / PostgreSQL 16 / Alembic / pytest (TDD)
-**Branch:** `feat/postgresql-migration` (PR #1 open, 7 commits, fully pushed)
+**Branch:** `feat/postgresql-migration` — PR #1 **MERGED** onto `main`; PR #2 open for the cycle-4 work
 
 ---
 
@@ -49,8 +49,12 @@
 ```
 ✅ 31 tests passing
 ✅ alembic check: no drift
-✅ git tree clean on feat/postgresql-migration (7 commits, fully pushed)
-✅ PR #1 (github.com/Meet-hybrid/Bizora/pull/1) OPEN — reflects all 7 commits
+✅ git tree clean on feat/postgresql-migration (fully pushed)
+✅ PR #1 (github.com/Meet-hybrid/Bizora/pull/1) MERGED onto main
+   (Postgres foundation, data layer, POST /transactions, profit-loss)
+🔀 PR #2 (github.com/Meet-hybrid/Bizora/pull/2) OPEN — cycle-4 history view
+   (GET /transactions + this docs update)
+⚠️ local main is behind origin/main — run: git checkout main && git pull
 ```
 
 ### How to run (environment notes for tomorrow)
@@ -93,7 +97,7 @@ docker exec meet-postgres psql -U meet -d bizora
 - [ ] Frontend (React/Next.js decision from ROLE brief)
 
 ### Engineering quality (keep doing)
-- [ ] **Merge PR #1** (branch fully pushed; code-review checklist done)
+- [x] **Merge PR #1** — merged onto main; cycle-4 work is in PR #2
 - [ ] Auth-scoped data access (no leaking between users — security-critical)
 - [ ] Error handling middleware (consistent error responses, 500 logging)
 - [ ] `business_profit` view is NOT in test DB (create_all skips views) — needed if tests query it
@@ -104,20 +108,22 @@ docker exec meet-postgres psql -U meet -d bizora
 
 ## 4. Plan — next session (recommended order)
 
-1. ~~Push the unpushed commits~~ — done (branch fully pushed, 7 commits)
-2. ~~TDD: GET /transactions~~ — done in cycle 4; pagination + names deferred (see section 3)
-3. **Review + merge PR #1** (practice the code-review side of the workflow), then branch fresh from `main` for the next feature
-4. **TDD: Accounts + Categories CRUD** — completes the Finance Tracker data model
-5. **Then decide:** authentication (multi-tenancy) before AI work, since the AI features need to know *whose* data they're analyzing
+1. ~~Push + TDD: GET /transactions~~ — done in cycle 4; pagination + names deferred (see section 3)
+2. ~~Merge PR #1~~ — merged onto main (PR #2 now carries the cycle-4 work)
+3. **Update local main** (`git checkout main && git pull`) — currently 7 behind origin
+4. **Review + merge PR #2** once the history view is reviewed, then branch fresh from `main`
+5. **TDD: Accounts + Categories CRUD** — completes the Finance Tracker data model
+6. **Then decide:** authentication (multi-tenancy) before AI work, since the AI features need to know *whose* data they're analyzing
 
 ---
 
 ## Next session: where we left off
 
 The last thing we did was finish **TDD cycle 4** (GET /transactions history view with
-type/date filters) — 31 tests green, committed and pushed. **The immediate next step
-is TDD cycle 5: Accounts + Categories CRUD**, which completes the Finance Tracker data
-model; then review + merge PR #1 (the branch is fully pushed and ready).
+type/date filters) — 31 tests green. It lives in **PR #2** (github.com/Meet-hybrid/Bizora/pull/2)
+because PR #1 was already merged onto main. **Next steps: pull latest main locally,
+review + merge PR #2, then TDD cycle 5 (Accounts + Categories CRUD)** which completes
+the Finance Tracker data model.
 
 *Tip from this session:* when a test fails mysteriously, debug the *test's data* before
 the endpoint — we lost time to a fixture-unpacking bug (owner UUID vs business UUID).
