@@ -3,8 +3,8 @@
 Contract:
 - 201 with the persisted business (server assigns id + created_at);
   owner_id comes from the AUTHENTICATED USER's token, never the body
-- name required and non-blank; currency optional, defaults to "USD"
-  (normalized: trimmed + uppercased so "usd" stores as USD)
+- name required and non-blank; currency optional, defaults to "NGN"
+  (normalized: trimmed + uppercased so "ngn" stores as NGN)
 - 401 without a valid token
 - 422 blank name / invalid currency length
 - the created business appears in GET /businesses (my businesses)
@@ -30,7 +30,7 @@ def test_create_business_returns_201_with_assigned_ids(session, business_chain):
     assert response.status_code == 201
     data = response.json()
     assert data["name"] == "New Shop"
-    assert data["currency"] == "USD"  # default
+    assert data["currency"] == "NGN"  # default
     assert data["owner_id"] == str(owner.id)  # from the token, not the body
     assert data["id"]
     assert data["created_at"]
@@ -50,17 +50,17 @@ def test_create_business_with_custom_currency(session, business_chain):
 
 
 def test_create_business_normalizes_currency(session, business_chain):
-    """' usd ' is stored as USD — case and padding are user error, not data."""
+    """' ngn ' is stored as NGN — case and padding are user error, not data."""
     owner, _, _, _, _ = business_chain
 
     response = TestClient(app).post(
         "/businesses",
-        json={"name": "Casual Shop", "currency": " usd "},
+        json={"name": "Casual Shop", "currency": " ngn "},
         headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 201
-    assert response.json()["currency"] == "USD"
+    assert response.json()["currency"] == "NGN"
 
 
 def test_create_business_requires_auth(session):

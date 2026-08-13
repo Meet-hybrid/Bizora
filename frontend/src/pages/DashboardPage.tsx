@@ -65,11 +65,11 @@ export default function DashboardPage() {
             />
           </label>
           <label>
-            Currency <span className="muted">(default USD)</span>
+            Currency <span className="muted">(default NGN)</span>
             <input
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
-              placeholder="USD"
+              placeholder="NGN"
               maxLength={3}
             />
           </label>
