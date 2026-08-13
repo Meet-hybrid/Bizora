@@ -102,6 +102,11 @@ def signup(payload: SignupRequest, db: Session = Depends(get_db)) -> TokenOut:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "A user with this email already exists"
         )
+    # Commit BEFORE returning: get_db's teardown commit runs AFTER FastAPI
+    # sends the response (yield-dependency exit code), so a client that
+    # immediately uses the token could race the commit and get 401 on a user
+    # that "exists". The write must be durable before the 201 goes out.
+    db.commit()
     return TokenOut(access_token=create_access_token(user.id))
 
 
@@ -154,7 +159,9 @@ def create_business(
     everywhere else: the business is visible only to its owner.
     """
     business = Business(owner_id=current_user.id, **payload.model_dump())
-    return BusinessRepository(db).add(business)
+    BusinessRepository(db).add(business)
+    db.commit()  # durable before the 201 — see timing note on signup
+    return business
 
 
 @app.post("/transactions", response_model=TransactionOut, status_code=201)
@@ -183,7 +190,9 @@ def create_transaction(
         )
 
     transaction = Transaction(**payload.model_dump())
-    return TransactionRepository(db).add(transaction)
+    TransactionRepository(db).add(transaction)
+    db.commit()  # durable before the 201 — see timing note on signup
+    return transaction
 
 
 @app.get("/businesses/{business_id}/transactions", response_model=list[TransactionOut])
@@ -251,7 +260,9 @@ def create_account(
     """Create an account (cash, bank, other) for a business."""
     _require_owned_business(db, current_user, business_id)
     account = Account(business_id=business_id, **payload.model_dump())
-    return AccountRepository(db).add(account)
+    AccountRepository(db).add(account)
+    db.commit()  # durable before the 201 — see timing note on signup
+    return account
 
 
 @app.get("/businesses/{business_id}/categories", response_model=list[CategoryOut])
@@ -281,7 +292,9 @@ def create_category(
     _require_owned_business(db, current_user, business_id)
     try:
         category = Category(business_id=business_id, **payload.model_dump())
-        return CategoryRepository(db).add(category)
+        CategoryRepository(db).add(category)
+        db.commit()  # durable before the 201 — see timing note on signup
+        return category
     except IntegrityError as exc:
         db.rollback()  # clear the failed transaction; the UoW rolls back too
         # Only the per-business unique constraint means "duplicate name".
