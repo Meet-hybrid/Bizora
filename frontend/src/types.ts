@@ -62,3 +62,7 @@ export interface ProfitLoss {
   expenses_cents: number
   profit_cents: number
 }
+
+export interface AssistantOut {
+  reply: string
+}
