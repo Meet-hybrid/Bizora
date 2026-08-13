@@ -12,9 +12,17 @@ breaks in the suite" (that bug bit us once already with duplicate emails).
 import os
 
 # MUST be set before importing db.session — the engine reads it at import time.
-os.environ.setdefault(
-    "DATABASE_URL", "postgresql+psycopg2://meet:meet@localhost:5432/bizora_test"
+# Hard assignment (NOT setdefault): a developer's shell or .env may export
+# DATABASE_URL pointing at the real dev database (bizora), and the session
+# fixture runs drop_all — tests must NEVER touch that database. setdefault
+# would silently let the ambient value win, so we force the test DB.
+os.environ["DATABASE_URL"] = (
+    "postgresql+psycopg2://meet:meet@localhost:5432/bizora_test"
 )
+
+# MUST be set before importing presentation.security — it reads SECRET_KEY at
+# import time (same pattern as DATABASE_URL). Tests never touch the real secret.
+os.environ["SECRET_KEY"] = "test-secret-key-for-bizora-tests"
 
 import pytest
 from dotenv import load_dotenv

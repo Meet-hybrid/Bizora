@@ -11,11 +11,13 @@ from fastapi.testclient import TestClient
 
 from domain.models import Transaction, TransactionType
 
+from helpers import auth_headers_for
+
 from presentation.main import app
 
 
 def test_profit_loss_returns_calculated_values(session, business_chain):
-    _, business, account, sales_cat, expense_cat = business_chain
+    owner, business, account, sales_cat, expense_cat = business_chain
 
     # 2 sales + 1 expense + capital + withdrawal.
     # Expected profit: sales(50000+25000) - expenses(15000) = 60000.
@@ -47,7 +49,9 @@ def test_profit_loss_returns_calculated_values(session, business_chain):
     )
     session.commit()
 
-    response = TestClient(app).get(f"/businesses/{business.id}/profit-loss")
+    response = TestClient(app).get(
+        f"/businesses/{business.id}/profit-loss", headers=auth_headers_for(owner)
+    )
 
     assert response.status_code == 200
     assert response.json() == {
@@ -58,15 +62,21 @@ def test_profit_loss_returns_calculated_values(session, business_chain):
 
 
 def test_profit_loss_returns_zeros_for_business_without_transactions(business_chain):
-    _, business, _, _, _ = business_chain
+    owner, business, _, _, _ = business_chain
 
-    response = TestClient(app).get(f"/businesses/{business.id}/profit-loss")
+    response = TestClient(app).get(
+        f"/businesses/{business.id}/profit-loss", headers=auth_headers_for(owner)
+    )
 
     assert response.status_code == 200
     assert response.json() == {"sales_cents": 0, "expenses_cents": 0, "profit_cents": 0}
 
 
-def test_profit_loss_returns_404_for_unknown_business(session):
-    response = TestClient(app).get(f"/businesses/{uuid.uuid4()}/profit-loss")
+def test_profit_loss_returns_404_for_unknown_business(session, business_chain):
+    owner, _, _, _, _ = business_chain
+
+    response = TestClient(app).get(
+        f"/businesses/{uuid.uuid4()}/profit-loss", headers=auth_headers_for(owner)
+    )
 
     assert response.status_code == 404

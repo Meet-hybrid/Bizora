@@ -6,32 +6,47 @@ from fastapi import Depends, FastAPI, HTTPException, Query, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from application.services.auth import DUMMY_HASH, create_access_token, hash_password, verify_password
 from application.services.finance import ProfitLoss, calculate_profit_loss
-from db.repositories import AccountRepository, BusinessRepository, CategoryRepository, TransactionRepository
+from db.repositories import (
+    AccountRepository,
+    BusinessRepository,
+    CategoryRepository,
+    TransactionRepository,
+    UserRepository,
+)
 from db.session import get_db
-from domain.models import Account, Business, Category, Transaction, TransactionType
+from domain.models import Account, Business, Category, Transaction, TransactionType, User
 from presentation.schemas import (
     AccountCreate,
     AccountOut,
+    BusinessOut,
     CategoryCreate,
     CategoryOut,
+    LoginRequest,
     ProfitLossOut,
+    SignupRequest,
+    TokenOut,
     TransactionCreate,
     TransactionOut,
+    UserOut,
     ensure_tz_aware,
 )
+from presentation.security import get_current_user
 
 app = FastAPI(title="Bizora API", version="0.1.0")
 
 
-def _require_business(db: Session, business_id: UUID) -> Business:
-    """Every business-scoped endpoint needs this: fetch the business or 404.
+def _require_owned_business(db: Session, current_user: User, business_id: UUID) -> Business:
+    """Fetch a business the current user owns, or 404.
 
-    Keeps the existence check in one place instead of duplicating the
-    same 3 lines across all endpoints.
+    ONE 404 for both "doesn't exist" and "belongs to someone else" — the
+    response never reveals whether the business exists, so a user cannot
+    enumerate other people's business UUIDs. This ownership check is why
+    every business-scoped endpoint declares ``current_user``.
     """
     business = BusinessRepository(db).get(business_id)
-    if business is None:
+    if business is None or business.owner_id != current_user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Business not found")
     return business
 
@@ -41,29 +56,81 @@ def health() -> dict:
     return {"status": "ok"}
 
 
-@app.get("/businesses")
-def list_businesses(db: Session = Depends(get_db)) -> list[dict]:
-    """Demo endpoint proving the DB layer works end-to-end.
+@app.post("/auth/signup", response_model=TokenOut, status_code=201)
+def signup(payload: SignupRequest, db: Session = Depends(get_db)) -> TokenOut:
+    """Create an account and return a bearer token (auto-login).
 
-    HTTP -> get_db (opens a Postgres session) -> BusinessRepository -> rows.
-    This will be replaced by the real Finance Tracker API with auth.
+    Duplicate emails are rejected by the DB unique constraint — no
+    check-then-insert race (same pattern as category names).
     """
-    businesses = BusinessRepository(db).list_all()
-    return [
-        {"id": str(b.id), "name": b.name, "currency": b.currency}
-        for b in businesses
-    ]
+    try:
+        user = User(
+            email=payload.email,
+            name=payload.name,
+            hashed_password=hash_password(payload.password),
+        )
+        UserRepository(db).add(user)
+    except IntegrityError:
+        db.rollback()
+        # Plain catch is correct here (unlike categories): users has no FK
+        # columns, so the email unique constraint is the ONLY IntegrityError
+        # an insert can raise. If FKs are added later, map precisely.
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "A user with this email already exists"
+        )
+    return TokenOut(access_token=create_access_token(user.id))
+
+
+@app.post("/auth/login", response_model=TokenOut)
+def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenOut:
+    """Exchange credentials for a bearer token.
+
+    One uniform message AND uniform timing for unknown email and wrong
+    password: the unknown-email path still runs an Argon2 verify against a
+    dummy hash, so response time cannot be used to enumerate emails.
+    """
+    user = UserRepository(db).get_by_email(payload.email)
+    if user is None or user.hashed_password is None:
+        verify_password(payload.password, DUMMY_HASH)  # burn equal time
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
+    if not verify_password(payload.password, user.hashed_password):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
+    return TokenOut(access_token=create_access_token(user.id))
+
+
+@app.get("/auth/me", response_model=UserOut)
+def me(current_user: User = Depends(get_current_user)) -> User:
+    """The authenticated user's profile — proves get_current_user works."""
+    return current_user
+
+
+@app.get("/businesses", response_model=list[BusinessOut])
+def list_my_businesses(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[Business]:
+    """The authenticated user's businesses, oldest first.
+
+    Replaces the original "list everything" demo endpoint: with auth, the
+    only businesses a user should ever see are the ones they own.
+    """
+    return BusinessRepository(db).list_for_owner(current_user.id)
 
 
 @app.post("/transactions", response_model=TransactionOut, status_code=201)
-def create_transaction(payload: TransactionCreate, db: Session = Depends(get_db)) -> Transaction:
+def create_transaction(
+    payload: TransactionCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Transaction:
     """Record a financial transaction (sale, expense, capital, withdrawal).
 
-    Flow: validate via TransactionCreate -> check the business/account exist
-    -> add via TransactionRepository (flush, no commit) -> get_db commits
-    on success / rolls back on error.
+    Flow: validate via TransactionCreate -> verify the user owns the
+    business -> check the account exists and belongs to it -> add via
+    TransactionRepository (flush, no commit) -> get_db commits on success /
+    rolls back on error.
     """
-    _require_business(db, payload.business_id)
+    _require_owned_business(db, current_user, payload.business_id)
     account = AccountRepository(db).get(payload.account_id)
     if account is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Account not found")
@@ -85,6 +152,7 @@ def list_transactions(
     transaction_type: Optional[TransactionType] = Query(default=None, alias="type"),
     date_from: Optional[datetime] = None,
     date_to: Optional[datetime] = None,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[Transaction]:
     """Transaction history for a business, newest first.
@@ -99,7 +167,7 @@ def list_transactions(
     have thousands of transactions; include account/category names in the
     response for a friendlier history UI.
     """
-    _require_business(db, business_id)
+    _require_owned_business(db, current_user, business_id)
 
     # Reuse the same timezone rule as the write path: naive filter values
     # are ambiguous and must be rejected, not silently misinterpreted.
@@ -123,32 +191,46 @@ def list_transactions(
 
 
 @app.get("/businesses/{business_id}/accounts", response_model=list[AccountOut])
-def list_accounts(business_id: UUID, db: Session = Depends(get_db)) -> list[Account]:
+def list_accounts(
+    business_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[Account]:
     """A business's accounts (where money physically lives), alphabetical."""
-    _require_business(db, business_id)
+    _require_owned_business(db, current_user, business_id)
     return AccountRepository(db).list_for_business(business_id)
 
 
 @app.post("/businesses/{business_id}/accounts", response_model=AccountOut, status_code=201)
 def create_account(
-    business_id: UUID, payload: AccountCreate, db: Session = Depends(get_db)
+    business_id: UUID,
+    payload: AccountCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> Account:
     """Create an account (cash, bank, other) for a business."""
-    _require_business(db, business_id)
+    _require_owned_business(db, current_user, business_id)
     account = Account(business_id=business_id, **payload.model_dump())
     return AccountRepository(db).add(account)
 
 
 @app.get("/businesses/{business_id}/categories", response_model=list[CategoryOut])
-def list_categories(business_id: UUID, db: Session = Depends(get_db)) -> list[Category]:
+def list_categories(
+    business_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[Category]:
     """A business's categories (income/expense labels), alphabetical."""
-    _require_business(db, business_id)
+    _require_owned_business(db, current_user, business_id)
     return CategoryRepository(db).list_for_business(business_id)
 
 
 @app.post("/businesses/{business_id}/categories", response_model=CategoryOut, status_code=201)
 def create_category(
-    business_id: UUID, payload: CategoryCreate, db: Session = Depends(get_db)
+    business_id: UUID,
+    payload: CategoryCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> Category:
     """Create a category (income/expense) for a business.
 
@@ -156,7 +238,7 @@ def create_category(
     DB unique constraint (uq_category_business_name). We let the database
     enforce it rather than check-then-insert, which would race.
     """
-    _require_business(db, business_id)
+    _require_owned_business(db, current_user, business_id)
     try:
         category = Category(business_id=business_id, **payload.model_dump())
         return CategoryRepository(db).add(category)
@@ -174,13 +256,17 @@ def create_category(
 
 
 @app.get("/businesses/{business_id}/profit-loss", response_model=ProfitLossOut)
-def get_profit_loss(business_id: UUID, db: Session = Depends(get_db)) -> ProfitLoss:
+def get_profit_loss(
+    business_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ProfitLoss:
     """Profit/loss for a business: sales - expenses, in cents.
 
     Full vertical slice: repository fetches the business's transactions from
     Postgres, the pure calculate_profit_loss service computes the numbers.
     """
-    _require_business(db, business_id)
+    _require_owned_business(db, current_user, business_id)
 
     transactions = TransactionRepository(db).list_for_business(business_id)
     return calculate_profit_loss(transactions)

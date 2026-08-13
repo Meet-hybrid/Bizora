@@ -14,6 +14,8 @@ from fastapi.testclient import TestClient
 
 from domain.models import Transaction, TransactionType
 
+from helpers import auth_headers_for
+
 from presentation.main import app
 
 
@@ -38,12 +40,14 @@ def _dt(day, hour=12):
 
 
 def test_list_returns_all_transactions_newest_first(session, business_chain):
-    _, business, account, sales_cat, expense_cat = business_chain
+    owner, business, account, sales_cat, expense_cat = business_chain
     _seed_transaction(session, business, account, sales_cat, TransactionType.sale, 5000, _dt(10))
     _seed_transaction(session, business, account, expense_cat, TransactionType.expense, 2000, _dt(12))
     _seed_transaction(session, business, account, sales_cat, TransactionType.sale, 7000, _dt(11))
 
-    response = TestClient(app).get(f"/businesses/{business.id}/transactions")
+    response = TestClient(app).get(
+        f"/businesses/{business.id}/transactions", headers=auth_headers_for(owner)
+    )
 
     assert response.status_code == 200
     data = response.json()
@@ -60,11 +64,13 @@ def test_list_returns_all_transactions_newest_first(session, business_chain):
 
 
 def test_list_filters_by_type(session, business_chain):
-    _, business, account, sales_cat, expense_cat = business_chain
+    owner, business, account, sales_cat, expense_cat = business_chain
     _seed_transaction(session, business, account, sales_cat, TransactionType.sale, 5000, _dt(10))
     _seed_transaction(session, business, account, expense_cat, TransactionType.expense, 2000, _dt(11))
 
-    response = TestClient(app).get(f"/businesses/{business.id}/transactions?type=sale")
+    response = TestClient(app).get(
+        f"/businesses/{business.id}/transactions?type=sale", headers=auth_headers_for(owner)
+    )
 
     assert response.status_code == 200
     data = response.json()
@@ -74,22 +80,26 @@ def test_list_filters_by_type(session, business_chain):
 
 
 def test_list_rejects_unknown_type_filter(session, business_chain):
-    _, business, _, _, _ = business_chain
+    owner, business, _, _, _ = business_chain
 
-    response = TestClient(app).get(f"/businesses/{business.id}/transactions?type=lottery_win")
+    response = TestClient(app).get(
+        f"/businesses/{business.id}/transactions?type=lottery_win",
+        headers=auth_headers_for(owner),
+    )
 
     assert response.status_code == 422
 
 
 def test_list_filters_by_date_range(session, business_chain):
-    _, business, account, sales_cat, _ = business_chain
+    owner, business, account, sales_cat, _ = business_chain
     _seed_transaction(session, business, account, sales_cat, TransactionType.sale, 5000, _dt(10))
     _seed_transaction(session, business, account, sales_cat, TransactionType.sale, 7000, _dt(11))
     _seed_transaction(session, business, account, sales_cat, TransactionType.sale, 2000, _dt(12))
 
     response = TestClient(app).get(
         f"/businesses/{business.id}/transactions"
-        "?date_from=2026-08-11T00:00:00Z&date_to=2026-08-11T23:59:59Z"
+        "?date_from=2026-08-11T00:00:00Z&date_to=2026-08-11T23:59:59Z",
+        headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 200
@@ -100,14 +110,15 @@ def test_list_filters_by_date_range(session, business_chain):
 
 def test_list_combines_type_and_date_filters(session, business_chain):
     """Filters compose: the WHERE clauses build up cumulatively."""
-    _, business, account, sales_cat, expense_cat = business_chain
+    owner, business, account, sales_cat, expense_cat = business_chain
     _seed_transaction(session, business, account, sales_cat, TransactionType.sale, 5000, _dt(10))
     _seed_transaction(session, business, account, sales_cat, TransactionType.sale, 7000, _dt(11))
     _seed_transaction(session, business, account, expense_cat, TransactionType.expense, 2000, _dt(11))
 
     response = TestClient(app).get(
         f"/businesses/{business.id}/transactions?type=sale"
-        "&date_from=2026-08-11T00:00:00Z&date_to=2026-08-11T23:59:59Z"
+        "&date_from=2026-08-11T00:00:00Z&date_to=2026-08-11T23:59:59Z",
+        headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 200
@@ -120,27 +131,33 @@ def test_list_combines_type_and_date_filters(session, business_chain):
 
 def test_list_rejects_naive_date_filter(session, business_chain):
     """Same finance rule as POST: a timestamp without a timezone is ambiguous."""
-    _, business, _, _, _ = business_chain
+    owner, business, _, _, _ = business_chain
 
     response = TestClient(app).get(
-        f"/businesses/{business.id}/transactions?date_from=2026-08-11T00:00:00"
+        f"/businesses/{business.id}/transactions?date_from=2026-08-11T00:00:00",
+        headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 422
 
 
 def test_list_rejects_inverted_date_range(session, business_chain):
-    _, business, _, _, _ = business_chain
+    owner, business, _, _, _ = business_chain
 
     response = TestClient(app).get(
         f"/businesses/{business.id}/transactions"
-        "?date_from=2026-08-12T00:00:00Z&date_to=2026-08-11T00:00:00Z"
+        "?date_from=2026-08-12T00:00:00Z&date_to=2026-08-11T00:00:00Z",
+        headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 422
 
 
-def test_list_returns_404_for_unknown_business(session):
-    response = TestClient(app).get(f"/businesses/{uuid.uuid4()}/transactions")
+def test_list_returns_404_for_unknown_business(session, business_chain):
+    owner, _, _, _, _ = business_chain
+
+    response = TestClient(app).get(
+        f"/businesses/{uuid.uuid4()}/transactions", headers=auth_headers_for(owner)
+    )
 
     assert response.status_code == 404
