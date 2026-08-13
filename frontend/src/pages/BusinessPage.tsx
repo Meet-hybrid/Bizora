@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
+import AccountForm from '../components/AccountForm'
 import AssistantPanel from '../components/AssistantPanel'
+import CategoryForm from '../components/CategoryForm'
+import TransactionForm from '../components/TransactionForm'
 import { formatDate, formatMoney, titleCase } from '../money'
 import type { Account, Business, Category, ProfitLoss, Transaction } from '../types'
 
@@ -18,8 +21,7 @@ export default function BusinessPage() {
   const [data, setData] = useState<BusinessData | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    let cancelled = false
+  const load = useCallback(() => {
     Promise.all([
       api.businesses(),
       api.profitLoss(id),
@@ -30,15 +32,13 @@ export default function BusinessPage() {
       .then(([businesses, pl, transactions, accounts, categories]) => {
         const business = businesses.find((b) => b.id === id)
         if (!business) throw new Error('Business not found')
-        if (!cancelled) setData({ business, pl, transactions, accounts, categories })
+        setData({ business, pl, transactions, accounts, categories })
+        setError(null)
       })
-      .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Failed to load business')
-      })
-    return () => {
-      cancelled = true
-    }
+      .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load business'))
   }, [id])
+
+  useEffect(load, [load])
 
   if (error) {
     return (
@@ -83,6 +83,20 @@ export default function BusinessPage() {
         </div>
       </div>
 
+      <div className="record-card">
+        <h3>Record a transaction</h3>
+        <p className="muted">
+          Record a sale or expense — the profit/loss above updates instantly.
+        </p>
+        <TransactionForm
+          businessId={business.id}
+          currency={business.currency}
+          accounts={accounts}
+          categories={categories}
+          onCreated={load}
+        />
+      </div>
+
       <div className="two-col">
         <section>
           <h3>Accounts</h3>
@@ -100,6 +114,9 @@ export default function BusinessPage() {
               ))}
             </ul>
           )}
+          <div className="side-form">
+            <AccountForm businessId={business.id} onCreated={load} />
+          </div>
         </section>
 
         <section>
@@ -116,6 +133,9 @@ export default function BusinessPage() {
               ))}
             </ul>
           )}
+          <div className="side-form">
+            <CategoryForm businessId={business.id} onCreated={load} />
+          </div>
         </section>
       </div>
 
