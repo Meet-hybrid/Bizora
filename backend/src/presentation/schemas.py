@@ -206,7 +206,7 @@ class BusinessCreate(BaseModel):
     """
 
     name: str = Field(min_length=1, max_length=255)
-    currency: str = Field(default="USD", min_length=3, max_length=3)
+    currency: str = Field(default="NGN", min_length=3, max_length=3)
 
     _validate_name = field_validator("name")(_ensure_non_blank_name)
     _normalize_currency = field_validator("currency", mode="before")(_normalize_currency)
