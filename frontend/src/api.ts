@@ -93,8 +93,35 @@ export const api = {
   accounts: (businessId: string) =>
     request<Account[]>(`/api/businesses/${businessId}/accounts`),
 
+  createAccount: (businessId: string, body: { name: string; type: string; opening_balance_cents?: number }) =>
+    request<Account>(`/api/businesses/${businessId}/accounts`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
   categories: (businessId: string) =>
     request<Category[]>(`/api/businesses/${businessId}/categories`),
+
+  createCategory: (businessId: string, body: { name: string; kind: string }) =>
+    request<Category>(`/api/businesses/${businessId}/categories`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  createTransaction: (body: {
+    business_id: string
+    account_id: string
+    category_id?: string | null
+    type: string
+    amount_cents: number
+    currency: string
+    occurred_at: string
+    description?: string
+  }) =>
+    request<Transaction>('/api/transactions', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
 
   assistant: (businessId: string, message: string) =>
     request<AssistantOut>(`/api/businesses/${businessId}/assistant`, {

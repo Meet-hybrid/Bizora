@@ -291,6 +291,72 @@ form button {
   font-variant-numeric: tabular-nums;
 }
 
+/* record forms */
+
+.record-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 24px;
+}
+
+.tx-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0 14px;
+  margin-bottom: 12px;
+}
+
+.tx-form button {
+  width: auto;
+}
+
+.side-form {
+  margin-top: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+
+.stack-form {
+  display: grid;
+  gap: 0 12px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.stack-form label:nth-child(3),
+.stack-form .error {
+  grid-column: 1 / -1;
+}
+
+.stack-form label {
+  margin-bottom: 8px;
+}
+
+.stack-form button {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin-top: 4px;
+}
+
+select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 9px 11px;
+  font-size: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+select:focus {
+  outline: 2px solid var(--accent);
+  border-color: var(--accent);
+}
+
 /* create-business form */
 
 .create-card {
