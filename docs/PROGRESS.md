@@ -5,7 +5,7 @@
 
 **Project:** Bizora — *Your AI Business Mentor*
 **Stack:** Python 3.12 / FastAPI / SQLAlchemy 2.0 / PostgreSQL 16 / Alembic / pytest (TDD)
-**Branch:** `feat/postgresql-migration` (PR #1 open, 2 unpushed commits)
+**Branch:** `feat/postgresql-migration` (PR #1 open, 7 commits, fully pushed)
 
 ---
 
@@ -32,24 +32,25 @@
 | `GET /businesses` | List businesses (demo) |
 | `POST /transactions` | 201 create; 422 invalid (negative amount, unknown type, naive timestamp); 404 unknown business/account; 422 account-not-owned-by-business |
 | `GET /businesses/{id}/profit-loss` | 200 `{sales_cents, expenses_cents, profit_cents}`; 404 unknown business |
+| `GET /businesses/{id}/transactions` | 200 history newest-first; `?type=` / `?date_from` / `?date_to` filters (bounds inclusive, tz-aware enforced); 422 naive dates / inverted range / unknown type; 404 unknown business. Filters pushed into SQL WHERE (uses model indexes) |
 
-### Tests — **23 passing** against real Postgres (`bizora_test`)
+### Tests — **31 passing** against real Postgres (`bizora_test`)
 - `test_profit_loss.py` — pure unit tests for `calculate_profit_loss` (sales − expenses; capital/withdrawals excluded)
 - `test_repositories.py` — repository CRUD + profit integration
 - `test_transactions_api.py` — POST /transactions contract
 - `test_profit_loss_api.py` — profit-loss endpoint contract
+- `test_transactions_list_api.py` — GET /transactions history view (ordering + full shape, type/date filters, filter composition, 422s, 404)
 - `conftest.py` — per-test clean DB (function-scoped schema reset) + shared `business_chain` fixture
 
 ---
 
-## 2. Current state (verified 2026-08-11)
+## 2. Current state (verified 2026-08-13)
 
 ```
-✅ 23 tests passing
+✅ 31 tests passing
 ✅ alembic check: no drift
-✅ git tree clean on feat/postgresql-migration (5 commits)
-⚠️ PR #1 (github.com/Meet-hybrid/Bizora/pull/1) OPEN — 2 commits unpushed
-   (transactions + profit-loss endpoints are local-only)
+✅ git tree clean on feat/postgresql-migration (7 commits, fully pushed)
+✅ PR #1 (github.com/Meet-hybrid/Bizora/pull/1) OPEN — reflects all 7 commits
 ```
 
 ### How to run (environment notes for tomorrow)
@@ -75,7 +76,9 @@ docker exec meet-postgres psql -U meet -d bizora
 ## 3. What we are yet to achieve
 
 ### Finance Tracker completion (immediate)
-- [ ] **GET /transactions** with filtering (type, date range) + pagination
+- [x] **GET /transactions** with filtering (type, date range) — done in TDD cycle 4
+- [ ] **Pagination** for GET /transactions (limit/offset or cursor) when a business has thousands of transactions
+- [ ] **Account/category names** in transaction responses (friendlier history UI — currently raw UUIDs)
 - [ ] **Accounts CRUD** (POST/GET/UPDATE/DELETE accounts per business)
 - [ ] **Categories CRUD** (POST/GET categories per business; enforce unique name rule already in DB)
 - [ ] **Businesses CRUD** (real create/update, not the demo list endpoint)
@@ -90,20 +93,20 @@ docker exec meet-postgres psql -U meet -d bizora
 - [ ] Frontend (React/Next.js decision from ROLE brief)
 
 ### Engineering quality (keep doing)
-- [ ] **Push branch + merge PR #1** (code review checklist)
+- [ ] **Merge PR #1** (branch fully pushed; code-review checklist done)
 - [ ] Auth-scoped data access (no leaking between users — security-critical)
 - [ ] Error handling middleware (consistent error responses, 500 logging)
 - [ ] `business_profit` view is NOT in test DB (create_all skips views) — needed if tests query it
-- [ ] Suite speed: per-test `drop_all/create_all` fine at 23 tests; revisit at ~100+
+- [ ] Suite speed: per-test `drop_all/create_all` fine at 31 tests; revisit at ~100+
 - [ ] CI pipeline (run pytest + alembic check on push)
 
 ---
 
 ## 4. Plan — next session (recommended order)
 
-1. **Push the 2 unpushed commits** → PR #1 fully reflects the work
-2. **Review + merge PR #1** (practice the code-review side of the workflow), then branch fresh from `main` for the next feature
-3. **TDD: GET /transactions** (filtering + pagination) — first feature on the merged base
+1. ~~Push the unpushed commits~~ — done (branch fully pushed, 7 commits)
+2. ~~TDD: GET /transactions~~ — done in cycle 4; pagination + names deferred (see section 3)
+3. **Review + merge PR #1** (practice the code-review side of the workflow), then branch fresh from `main` for the next feature
 4. **TDD: Accounts + Categories CRUD** — completes the Finance Tracker data model
 5. **Then decide:** authentication (multi-tenancy) before AI work, since the AI features need to know *whose* data they're analyzing
 
@@ -111,9 +114,14 @@ docker exec meet-postgres psql -U meet -d bizora
 
 ## Next session: where we left off
 
-The last thing we did was finish **TDD cycle 3** (profit-loss endpoint) and harden the
-test fixtures. Everything is committed; **the immediate next action is pushing the
-branch** (`git push` on `feat/postgresql-migration`), then merging PR #1 after review.
+The last thing we did was finish **TDD cycle 4** (GET /transactions history view with
+type/date filters) — 31 tests green, committed and pushed. **The immediate next step
+is TDD cycle 5: Accounts + Categories CRUD**, which completes the Finance Tracker data
+model; then review + merge PR #1 (the branch is fully pushed and ready).
 
 *Tip from this session:* when a test fails mysteriously, debug the *test's data* before
 the endpoint — we lost time to a fixture-unpacking bug (owner UUID vs business UUID).
+
+*Tip from cycle 4:* when a code review flags something, write a test for the fix first —
+rename of `_ensure_tz_aware` → `ensure_tz_aware` and the combined-filter test both
+landed as tests before code.
