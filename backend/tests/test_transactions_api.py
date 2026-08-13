@@ -13,6 +13,8 @@ from fastapi.testclient import TestClient
 from db.repositories import TransactionRepository
 from domain.models import Account, AccountType, Business, User
 
+from helpers import auth_headers_for
+
 from presentation.main import app
 
 VALID_PAYLOAD = {
@@ -36,9 +38,11 @@ def _payload(business, account, **overrides):
 
 
 def test_create_sale_transaction_returns_201_with_assigned_ids(session, business_chain):
-    _, business, account, _, _ = business_chain
+    owner, business, account, _, _ = business_chain
 
-    response = TestClient(app).post("/transactions", json=_payload(business, account))
+    response = TestClient(app).post(
+        "/transactions", json=_payload(business, account), headers=auth_headers_for(owner)
+    )
 
     assert response.status_code == 201
     data = response.json()
@@ -52,24 +56,35 @@ def test_create_sale_transaction_returns_201_with_assigned_ids(session, business
 
 
 def test_create_transaction_with_negative_amount_rejected(session, business_chain):
-    _, business, account, _, _ = business_chain
+    owner, business, account, _, _ = business_chain
 
-    response = TestClient(app).post("/transactions", json=_payload(business, account, amount_cents=-100))
+    response = TestClient(app).post(
+        "/transactions",
+        json=_payload(business, account, amount_cents=-100),
+        headers=auth_headers_for(owner),
+    )
 
     assert response.status_code == 422
 
 
 def test_create_transaction_with_unknown_type_rejected(session, business_chain):
-    _, business, account, _, _ = business_chain
+    owner, business, account, _, _ = business_chain
 
-    response = TestClient(app).post("/transactions", json=_payload(business, account, type="lottery_win"))
+    response = TestClient(app).post(
+        "/transactions",
+        json=_payload(business, account, type="lottery_win"),
+        headers=auth_headers_for(owner),
+    )
 
     assert response.status_code == 422
 
 
 def test_create_transaction_with_unknown_business_returns_404(session, business_chain):
+    owner, _, _, _, _ = business_chain
     response = TestClient(app).post(
-        "/transactions", json=_payload(Business(id=uuid.uuid4()), Account(id=uuid.uuid4()))
+        "/transactions",
+        json=_payload(Business(id=uuid.uuid4()), Account(id=uuid.uuid4())),
+        headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 404
@@ -77,7 +92,7 @@ def test_create_transaction_with_unknown_business_returns_404(session, business_
 
 def test_create_transaction_with_account_from_other_business_rejected(session, business_chain):
     """An account must belong to the business on the transaction (finance integrity)."""
-    _, business_a, _, _, _ = business_chain  # fixture returns (owner, business, account, ...)
+    owner, business_a, _, _, _ = business_chain  # fixture returns (owner, business, account, ...)
 
     # Second business with its own account
     owner_b = User(email="other@bizora.dev", name="Other Owner")
@@ -91,17 +106,21 @@ def test_create_transaction_with_account_from_other_business_rejected(session, b
     session.commit()
 
     # business_a paired with business_b's account — must be rejected
-    response = TestClient(app).post("/transactions", json=_payload(business_a, account_b))
+    response = TestClient(app).post(
+        "/transactions", json=_payload(business_a, account_b), headers=auth_headers_for(owner)
+    )
 
     assert response.status_code == 422
 
 
 def test_create_transaction_with_naive_datetime_rejected(session, business_chain):
     """Timestamps must carry a timezone — naive ones are ambiguous (finance rule)."""
-    _, business, account, _, _ = business_chain
+    owner, business, account, _, _ = business_chain
 
     response = TestClient(app).post(
-        "/transactions", json=_payload(business, account, occurred_at="2026-08-11T12:00:00")
+        "/transactions",
+        json=_payload(business, account, occurred_at="2026-08-11T12:00:00"),
+        headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 422
@@ -109,9 +128,11 @@ def test_create_transaction_with_naive_datetime_rejected(session, business_chain
 
 def test_created_transaction_is_persisted_in_db(session, business_chain):
     """Proof the row really landed — query it back through the repository."""
-    _, business, account, _, _ = business_chain
+    owner, business, account, _, _ = business_chain
 
-    response = TestClient(app).post("/transactions", json=_payload(business, account))
+    response = TestClient(app).post(
+        "/transactions", json=_payload(business, account), headers=auth_headers_for(owner)
+    )
     created_id = response.json()["id"]
 
     saved = TransactionRepository(session).get(UUID(created_id))

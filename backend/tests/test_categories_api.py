@@ -15,6 +15,8 @@ from fastapi.testclient import TestClient
 from db.repositories import CategoryRepository
 from domain.models import Business, Category, CategoryKind
 
+from helpers import auth_headers_for
+
 from presentation.main import app
 
 
@@ -29,7 +31,9 @@ def test_list_categories_returns_all_for_business(session, business_chain):
     owner, business, _, _, _ = business_chain
     _seed_category(session, business, "Inventory", CategoryKind.expense)  # fixture has Sales, Rent
 
-    response = TestClient(app).get(f"/businesses/{business.id}/categories")
+    response = TestClient(app).get(
+        f"/businesses/{business.id}/categories", headers=auth_headers_for(owner)
+    )
 
     assert response.status_code == 200
     data = response.json()
@@ -46,24 +50,31 @@ def test_list_categories_returns_empty_for_business_without_categories(session, 
     session.add(business)
     session.commit()
 
-    response = TestClient(app).get(f"/businesses/{business.id}/categories")
+    response = TestClient(app).get(
+        f"/businesses/{business.id}/categories", headers=auth_headers_for(owner)
+    )
 
     assert response.status_code == 200
     assert response.json() == []
 
 
-def test_list_categories_returns_404_for_unknown_business(session):
-    response = TestClient(app).get(f"/businesses/{uuid.uuid4()}/categories")
+def test_list_categories_returns_404_for_unknown_business(session, business_chain):
+    owner, _, _, _, _ = business_chain
+
+    response = TestClient(app).get(
+        f"/businesses/{uuid.uuid4()}/categories", headers=auth_headers_for(owner)
+    )
 
     assert response.status_code == 404
 
 
 def test_create_category_returns_201_with_assigned_ids(session, business_chain):
-    _, business, _, _, _ = business_chain
+    owner, business, _, _, _ = business_chain
 
     response = TestClient(app).post(
         f"/businesses/{business.id}/categories",
         json={"name": "Marketing", "kind": "expense"},
+        headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 201
@@ -77,22 +88,24 @@ def test_create_category_returns_201_with_assigned_ids(session, business_chain):
 
 
 def test_create_category_with_invalid_kind_rejected(session, business_chain):
-    _, business, _, _, _ = business_chain
+    owner, business, _, _, _ = business_chain
 
     response = TestClient(app).post(
         f"/businesses/{business.id}/categories",
         json={"name": "Equipment", "kind": "asset"},
+        headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 422
 
 
 def test_create_category_with_blank_name_rejected(session, business_chain):
-    _, business, _, _, _ = business_chain
+    owner, business, _, _, _ = business_chain
 
     response = TestClient(app).post(
         f"/businesses/{business.id}/categories",
         json={"name": "  ", "kind": "income"},
+        headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 422
@@ -100,11 +113,12 @@ def test_create_category_with_blank_name_rejected(session, business_chain):
 
 def test_create_category_duplicate_name_rejected(session, business_chain):
     """Same business already has a 'Sales' category (fixture) — must be 409."""
-    _, business, _, _, _ = business_chain
+    owner, business, _, _, _ = business_chain
 
     response = TestClient(app).post(
         f"/businesses/{business.id}/categories",
         json={"name": "Sales", "kind": "income"},
+        headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 409
@@ -121,16 +135,20 @@ def test_same_category_name_allowed_across_different_businesses(session, busines
     response = TestClient(app).post(
         f"/businesses/{business_b.id}/categories",
         json={"name": "Sales", "kind": "income"},  # same name as business_a's fixture category
+        headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 201
     assert response.json()["name"] == "Sales"
 
 
-def test_create_category_returns_404_for_unknown_business(session):
+def test_create_category_returns_404_for_unknown_business(session, business_chain):
+    owner, _, _, _, _ = business_chain
+
     response = TestClient(app).post(
         f"/businesses/{uuid.uuid4()}/categories",
         json={"name": "Sales", "kind": "income"},
+        headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 404
@@ -138,11 +156,12 @@ def test_create_category_returns_404_for_unknown_business(session):
 
 def test_created_category_is_persisted_in_db(session, business_chain):
     """Proof the row really landed — query it back through the repository."""
-    _, business, _, _, _ = business_chain
+    owner, business, _, _, _ = business_chain
 
     response = TestClient(app).post(
         f"/businesses/{business.id}/categories",
         json={"name": "Utilities", "kind": "expense"},
+        headers=auth_headers_for(owner),
     )
     created_id = response.json()["id"]
 

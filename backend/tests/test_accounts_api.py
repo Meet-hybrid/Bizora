@@ -14,6 +14,8 @@ from fastapi.testclient import TestClient
 from db.repositories import AccountRepository
 from domain.models import Account, AccountType, Business
 
+from helpers import auth_headers_for
+
 from presentation.main import app
 
 
@@ -40,7 +42,9 @@ def test_list_accounts_returns_all_for_business(session, business_chain):
     owner, business, _, _, _ = business_chain
     _seed_account(session, business, "Bank", AccountType.bank, 250000)  # fixture already has "Cash"
 
-    response = TestClient(app).get(f"/businesses/{business.id}/accounts")
+    response = TestClient(app).get(
+        f"/businesses/{business.id}/accounts", headers=auth_headers_for(owner)
+    )
 
     assert response.status_code == 200
     data = response.json()
@@ -57,24 +61,31 @@ def test_list_accounts_returns_empty_for_business_without_accounts(session, busi
     owner, _, _, _, _ = business_chain
     business = _new_business(session, owner)
 
-    response = TestClient(app).get(f"/businesses/{business.id}/accounts")
+    response = TestClient(app).get(
+        f"/businesses/{business.id}/accounts", headers=auth_headers_for(owner)
+    )
 
     assert response.status_code == 200
     assert response.json() == []
 
 
-def test_list_accounts_returns_404_for_unknown_business(session):
-    response = TestClient(app).get(f"/businesses/{uuid.uuid4()}/accounts")
+def test_list_accounts_returns_404_for_unknown_business(session, business_chain):
+    owner, _, _, _, _ = business_chain
+
+    response = TestClient(app).get(
+        f"/businesses/{uuid.uuid4()}/accounts", headers=auth_headers_for(owner)
+    )
 
     assert response.status_code == 404
 
 
 def test_create_account_returns_201_with_assigned_ids(session, business_chain):
-    _, business, _, _, _ = business_chain
+    owner, business, _, _, _ = business_chain
 
     response = TestClient(app).post(
         f"/businesses/{business.id}/accounts",
         json={"name": "Mobile Money", "type": "bank", "opening_balance_cents": 10000},
+        headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 201
@@ -89,11 +100,12 @@ def test_create_account_returns_201_with_assigned_ids(session, business_chain):
 
 
 def test_create_account_defaults_opening_balance_to_zero(session, business_chain):
-    _, business, _, _, _ = business_chain
+    owner, business, _, _, _ = business_chain
 
     response = TestClient(app).post(
         f"/businesses/{business.id}/accounts",
         json={"name": "Petty Cash", "type": "cash"},
+        headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 201
@@ -101,31 +113,36 @@ def test_create_account_defaults_opening_balance_to_zero(session, business_chain
 
 
 def test_create_account_with_invalid_type_rejected(session, business_chain):
-    _, business, _, _, _ = business_chain
+    owner, business, _, _, _ = business_chain
 
     response = TestClient(app).post(
         f"/businesses/{business.id}/accounts",
         json={"name": "Crypto", "type": "crypto"},
+        headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 422
 
 
 def test_create_account_with_blank_name_rejected(session, business_chain):
-    _, business, _, _, _ = business_chain
+    owner, business, _, _, _ = business_chain
 
     response = TestClient(app).post(
         f"/businesses/{business.id}/accounts",
         json={"name": "   ", "type": "cash"},
+        headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 422
 
 
-def test_create_account_returns_404_for_unknown_business(session):
+def test_create_account_returns_404_for_unknown_business(session, business_chain):
+    owner, _, _, _, _ = business_chain
+
     response = TestClient(app).post(
         f"/businesses/{uuid.uuid4()}/accounts",
         json={"name": "Cash", "type": "cash"},
+        headers=auth_headers_for(owner),
     )
 
     assert response.status_code == 404
@@ -133,11 +150,12 @@ def test_create_account_returns_404_for_unknown_business(session):
 
 def test_created_account_is_persisted_in_db(session, business_chain):
     """Proof the row really landed — query it back through the repository."""
-    _, business, _, _, _ = business_chain
+    owner, business, _, _, _ = business_chain
 
     response = TestClient(app).post(
         f"/businesses/{business.id}/accounts",
         json={"name": "Savings", "type": "bank", "opening_balance_cents": 500000},
+        headers=auth_headers_for(owner),
     )
     created_id = response.json()["id"]
 

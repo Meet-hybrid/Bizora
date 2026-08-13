@@ -179,6 +179,22 @@ class TokenOut(BaseModel):
     token_type: str = "bearer"
 
 
+class BusinessOut(BaseModel):
+    """What the API returns for a business the user owns ("my businesses").
+
+    owner_id is always the authenticated user — included because every
+    other Out schema exposes the full model, and it costs nothing.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    owner_id: UUID
+    name: str
+    currency: str
+    created_at: datetime
+
+
 class UserOut(BaseModel):
     """Public user profile — deliberately excludes hashed_password."""
 

@@ -7,6 +7,8 @@ from fastapi.testclient import TestClient
 
 from domain.models import Business, User
 
+from helpers import auth_headers_for
+
 from presentation.main import app
 
 
@@ -18,6 +20,8 @@ def test_health_endpoint():
 
 
 def test_list_businesses_endpoint_reads_postgres(session):
+    """GET /businesses is scoped to the authenticated user: it reads the
+    owner's businesses from real Postgres through get_db, and nothing else's."""
     # Seed data in the test database
     owner = User(email="owner@bizora.dev", name="Owner")
     session.add(owner)
@@ -27,8 +31,8 @@ def test_list_businesses_endpoint_reads_postgres(session):
 
     # Hit the real endpoint — its get_db dependency opens its own session
     client = TestClient(app)
-    response = client.get("/businesses")
+    response = client.get("/businesses", headers=auth_headers_for(owner))
 
     assert response.status_code == 200
     names = [b["name"] for b in response.json()]
-    assert "Endpoint Shop" in names
+    assert names == ["Endpoint Shop"]
