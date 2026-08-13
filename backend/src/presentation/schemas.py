@@ -13,15 +13,23 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from domain.models import AccountType, CategoryKind, TransactionType
 
 
-def _ensure_non_blank_name(value: str) -> str:
-    """Reference-data rule: a name must be actual text, not whitespace.
+def _ensure_non_blank(value: str, field: str) -> str:
+    """Reference-data rule: a value must be actual text, not whitespace.
 
     Strips surrounding whitespace so the DB stores clean data.
     """
     value = value.strip()
     if not value:
-        raise ValueError("name must not be blank")
+        raise ValueError(f"{field} must not be blank")
     return value
+
+
+def _ensure_non_blank_name(value: str) -> str:
+    return _ensure_non_blank(value, "name")
+
+
+def _ensure_non_blank_message(value: str) -> str:
+    return _ensure_non_blank(value, "message")
 
 
 def _normalize_email(value: str) -> str:
@@ -204,3 +212,19 @@ class UserOut(BaseModel):
     email: str
     name: Optional[str] = None
     created_at: datetime
+
+
+class AssistantRequest(BaseModel):
+    """What the client sends to POST /businesses/{id}/assistant."""
+
+    message: str = Field(
+        min_length=1, max_length=4000, description="Your question for the AI mentor"
+    )
+
+    _validate_message = field_validator("message")(_ensure_non_blank_message)
+
+
+class AssistantOut(BaseModel):
+    """What the API returns: the mentor's answer."""
+
+    reply: str

@@ -1,11 +1,15 @@
+import os
 from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Query, status
+from openai import APIError as OpenAIAPIError
+from openai import OpenAI
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from application.services.assistant import ask_assistant, build_business_context
 from application.services.auth import DUMMY_HASH, create_access_token, hash_password, verify_password
 from application.services.finance import ProfitLoss, calculate_profit_loss
 from db.repositories import (
@@ -20,6 +24,8 @@ from domain.models import Account, Business, Category, Transaction, TransactionT
 from presentation.schemas import (
     AccountCreate,
     AccountOut,
+    AssistantOut,
+    AssistantRequest,
     BusinessOut,
     CategoryCreate,
     CategoryOut,
@@ -35,6 +41,23 @@ from presentation.schemas import (
 from presentation.security import get_current_user
 
 app = FastAPI(title="Bizora API", version="0.1.0")
+
+
+def _llm_client():
+    """Provide the OpenAI client for the AI assistant, or 503.
+
+    The key is read at call time (same pattern as SECRET_KEY) so the app
+    boots without a key — only /assistant calls fail until it's set.
+    Tests override this dependency with a fake, so the suite never needs
+    a real key.
+    """
+    key = os.getenv("OPENAI_API_KEY")
+    if not key:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "AI assistant is not configured — set OPENAI_API_KEY",
+        )
+    return OpenAI(api_key=key)
 
 
 def _require_owned_business(db: Session, current_user: User, business_id: UUID) -> Business:
@@ -270,3 +293,40 @@ def get_profit_loss(
 
     transactions = TransactionRepository(db).list_for_business(business_id)
     return calculate_profit_loss(transactions)
+
+
+@app.post("/businesses/{business_id}/assistant", response_model=AssistantOut)
+def assistant_chat(
+    business_id: UUID,
+    payload: AssistantRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    llm_client=Depends(_llm_client),
+) -> AssistantOut:
+    """Ask Bizora a question about a business's finances.
+
+    The endpoint gathers the business's REAL data (profit/loss, accounts,
+    categories, recent transactions), renders it as a text snapshot, and
+    sends snapshot + question to the LLM. The LLM client is a dependency
+    so tests inject a fake and never touch the real API.
+    """
+    business = _require_owned_business(db, current_user, business_id)
+
+    accounts = AccountRepository(db).list_for_business(business_id)
+    categories = CategoryRepository(db).list_for_business(business_id)
+    transactions = TransactionRepository(db).list_for_business(business_id)
+    profit_loss = calculate_profit_loss(transactions)
+
+    context = build_business_context(
+        business, accounts, categories, transactions, profit_loss
+    )
+    try:
+        reply = ask_assistant(payload.message, context, llm_client)
+    except OpenAIAPIError as exc:
+        # Provider outage (quota exhausted, rate limit, network...) — the
+        # client gets a clean 502, never a 500 leaking provider internals.
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY,
+            "The AI service is temporarily unavailable. Please try again later.",
+        ) from exc
+    return AssistantOut(reply=reply)
