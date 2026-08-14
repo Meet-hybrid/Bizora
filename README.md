@@ -3,8 +3,11 @@
 AI-powered platform helping entrepreneurs and SMEs learn business concepts,
 manage basic finances, and get AI-powered recommendations.
 
-**Current status:** backend foundation on **PostgreSQL + FastAPI + Clean Architecture**,
-Finance Tracker API in progress (TDD).
+**Current status:** Finance Tracker complete end-to-end on **PostgreSQL + FastAPI +
+Clean Architecture** (TDD) — JWT auth, businesses/accounts/categories/transactions
+CRUD with profit & loss, an **AI Business Assistant** (`gpt-4o-mini`), and a
+**React + Vite + TypeScript** web app with signup/login, dashboard, record forms,
+and an Ask Bizora chat panel. Default business currency: **NGN**.
 
 ## Documentation
 
