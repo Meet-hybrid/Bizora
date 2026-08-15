@@ -1,72 +1,90 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <mxfile host="app.diagrams.net" agent="Codebuff" version="24.0.0" type="device">
   <diagram id="Use Case Diagram - Business Owner" name="Use Case Diagram - Business Owner">
-    <mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1320" pageHeight="700" math="0" shadow="0">
+    <mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="1000" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="boundary" value="Bizora" style="rounded=0;dashed=1;dashPattern=5 5;fillColor=#FAFAFA;strokeColor=#888888;verticalAlign=top;align=center;fontStyle=1;fontSize=17;html=1;whiteSpace=wrap;" vertex="1" parent="1">
-          <mxGeometry x="260" y="80" width="1000" height="560" as="geometry" />
+        <mxCell id="actor" value="Business Owner" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="430" width="140" height="270" as="geometry" />
         </mxCell>
-        <mxCell id="actor" value="Business Owner" style="shape=actor;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=14;fontStyle=1;" vertex="1" parent="1">
-          <mxGeometry x="122" y="350" width="40" height="90" as="geometry" />
+        <mxCell id="boundary" value="Bizora" style="rounded=0;dashed=1;dashPattern=5 5;fillColor=#FAFAFA;strokeColor=#888888;verticalAlign=top;align=center;fontStyle=1;fontSize=17;html=1;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="240" y="80" width="820" height="860" as="geometry" />
+        </mxCell>
+        <mxCell id="p1" value="" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#CCCCCC;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="290" y="110" width="720" height="270" as="geometry" />
+        </mxCell>
+        <mxCell id="t1" value="Setup" style="text;html=1;align=center;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="550" y="124" width="200" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p2" value="" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#CCCCCC;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="290" y="400" width="720" height="380" as="geometry" />
+        </mxCell>
+        <mxCell id="t2" value="Finance" style="text;html=1;align=center;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="550" y="414" width="200" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p3" value="" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#CCCCCC;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="290" y="795" width="720" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="t3" value="AI guidance" style="text;html=1;align=center;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="550" y="809" width="200" height="20" as="geometry" />
         </mxCell>
         <mxCell id="u1" value="Sign up / Log in" style="ellipse;whiteSpace=wrap;html=1;align=center;fillColor=#FFF2CC;strokeColor=#B8860B;fontColor=#4d3800;fontSize=14;" vertex="1" parent="1">
-          <mxGeometry x="310" y="140" width="280" height="80" as="geometry" />
+          <mxGeometry x="510" y="180" width="280" height="54" as="geometry" />
         </mxCell>
         <mxCell id="u2" value="Create a business" style="ellipse;whiteSpace=wrap;html=1;align=center;fillColor=#FFF2CC;strokeColor=#B8860B;fontColor=#4d3800;fontSize=14;" vertex="1" parent="1">
-          <mxGeometry x="620" y="140" width="280" height="80" as="geometry" />
+          <mxGeometry x="510" y="250" width="280" height="54" as="geometry" />
         </mxCell>
-        <mxCell id="u3" value="View my businesses" style="ellipse;whiteSpace=wrap;html=1;align=center;fillColor=#FFF2CC;strokeColor=#B8860B;fontColor=#4d3800;fontSize=14;" vertex="1" parent="1">
-          <mxGeometry x="930" y="140" width="280" height="80" as="geometry" />
+        <mxCell id="u3" value="List businesses" style="ellipse;whiteSpace=wrap;html=1;align=center;fillColor=#FFF2CC;strokeColor=#B8860B;fontColor=#4d3800;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="510" y="320" width="280" height="54" as="geometry" />
         </mxCell>
-        <mxCell id="u4" value="Add &amp;amp; list accounts" style="ellipse;whiteSpace=wrap;html=1;align=center;fillColor=#FFF2CC;strokeColor=#B8860B;fontColor=#4d3800;fontSize=14;" vertex="1" parent="1">
-          <mxGeometry x="310" y="300" width="280" height="80" as="geometry" />
+        <mxCell id="u4" value="Manage accounts" style="ellipse;whiteSpace=wrap;html=1;align=center;fillColor=#FFF2CC;strokeColor=#B8860B;fontColor=#4d3800;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="510" y="445" width="280" height="54" as="geometry" />
         </mxCell>
-        <mxCell id="u5" value="Add &amp;amp; list categories" style="ellipse;whiteSpace=wrap;html=1;align=center;fillColor=#FFF2CC;strokeColor=#B8860B;fontColor=#4d3800;fontSize=14;" vertex="1" parent="1">
-          <mxGeometry x="620" y="300" width="280" height="80" as="geometry" />
+        <mxCell id="u5" value="Manage categories" style="ellipse;whiteSpace=wrap;html=1;align=center;fillColor=#FFF2CC;strokeColor=#B8860B;fontColor=#4d3800;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="510" y="511" width="280" height="54" as="geometry" />
         </mxCell>
         <mxCell id="u6" value="Record a transaction" style="ellipse;whiteSpace=wrap;html=1;align=center;fillColor=#FFF2CC;strokeColor=#B8860B;fontColor=#4d3800;fontSize=14;" vertex="1" parent="1">
-          <mxGeometry x="930" y="300" width="280" height="80" as="geometry" />
+          <mxGeometry x="510" y="577" width="280" height="54" as="geometry" />
         </mxCell>
         <mxCell id="u7" value="View profit &amp;amp; loss" style="ellipse;whiteSpace=wrap;html=1;align=center;fillColor=#FFF2CC;strokeColor=#B8860B;fontColor=#4d3800;fontSize=14;" vertex="1" parent="1">
-          <mxGeometry x="310" y="460" width="280" height="80" as="geometry" />
+          <mxGeometry x="510" y="643" width="280" height="54" as="geometry" />
         </mxCell>
         <mxCell id="u8" value="View transaction history" style="ellipse;whiteSpace=wrap;html=1;align=center;fillColor=#FFF2CC;strokeColor=#B8860B;fontColor=#4d3800;fontSize=14;" vertex="1" parent="1">
-          <mxGeometry x="620" y="460" width="280" height="80" as="geometry" />
+          <mxGeometry x="510" y="709" width="280" height="54" as="geometry" />
         </mxCell>
-        <mxCell id="u9" value="Ask Bizora (AI assistant)" style="ellipse;whiteSpace=wrap;html=1;align=center;fillColor=#FFF2CC;strokeColor=#B8860B;fontColor=#4d3800;fontSize=14;" vertex="1" parent="1">
-          <mxGeometry x="930" y="460" width="280" height="80" as="geometry" />
+        <mxCell id="u9" value="Ask Bizora" style="ellipse;whiteSpace=wrap;html=1;align=center;fillColor=#FFF2CC;strokeColor=#B8860B;fontColor=#4d3800;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="510" y="840" width="280" height="54" as="geometry" />
         </mxCell>
-        <mxCell id="a_u1" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="actor" target="u1">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="a_u1" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.02;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="actor" target="u1">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
-        <mxCell id="a_u2" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="actor" target="u2">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="a_u2" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.13999999999999999;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="actor" target="u2">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
-        <mxCell id="a_u3" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="actor" target="u3">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="a_u3" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.26;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="actor" target="u3">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
-        <mxCell id="a_u4" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="actor" target="u4">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="a_u4" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.38;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="actor" target="u4">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
-        <mxCell id="a_u5" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="actor" target="u5">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="a_u5" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="actor" target="u5">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
-        <mxCell id="a_u6" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="actor" target="u6">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="a_u6" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.62;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="actor" target="u6">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
-        <mxCell id="a_u7" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="actor" target="u7">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="a_u7" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.74;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="actor" target="u7">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
-        <mxCell id="a_u8" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="actor" target="u8">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="a_u8" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.86;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="actor" target="u8">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
-        <mxCell id="a_u9" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="actor" target="u9">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="a_u9" style="html=1;strokeColor=#777777;endArrow=none;exitX=1;exitY=0.98;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="actor" target="u9">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
-        <mxCell id="caption" value="Every use case inside the box requires the owner to be signed in first (JWT)." style="text;html=1;align=center;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
-          <mxGeometry x="280" y="610" width="900" height="24" as="geometry" />
+        <mxCell id="caption" value="Every use case inside the Bizora boundary requires the owner to be signed in (JWT)." style="text;html=1;align=center;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="100" y="950" width="900" height="24" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

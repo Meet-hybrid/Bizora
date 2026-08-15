@@ -23,9 +23,11 @@ matches what is actually merged on `main` (PRs #1–#10). Nothing invented.
    a `.drawio` file in the same editor style from any draw.io app.
 3. **Anywhere else:** the files also open in the draw.io desktop app or
    app.diagrams.net if you ever want to edit outside Lark.
-4. **Regenerate:** the files are emitted by `scripts/gen_uml_diagrams.py`
-   (positions match the code on `main`) — tweak it and re-run
-   `python scripts/gen_uml_diagrams.py`.
+4. **Regenerate:** the class and use case files are emitted by
+   `scripts/gen_uml_diagrams.py` (positions match the code on `main`) — tweak
+   it and re-run `python scripts/gen_uml_diagrams.py`. The **activity diagram
+   is now hand-maintained** (its colors were stripped by hand in Lark) and is
+   deliberately *not* regenerated — edit it directly in Lark/draw.io.
 
 Optional: the `` ```mermaid `` blocks in §1–§3 are plain-text versions of the
 same diagrams — they render in Lark Docs via the **Mermaid add-on** if you
@@ -43,39 +45,35 @@ The five tables behind the Finance Tracker. Money is stored as **integer cents**
 (`BigInteger`) to avoid floating-point drift — `amount_cents`, not `amount`.
 Every row is a UUID; ownership always flows down from `User`.
 
+The multiplicities are written right on the lines (`1`, `*`, `0..1`) — no
+legend to cross-reference. `id` and `created_at` are left off every box for
+brevity: **every table has `UUID id` (primary key) and `datetime created_at`**,
+as noted on the diagram itself.
+
 ```mermaid
 classDiagram
     class User {
-        +UUID id
         +str email
         +str name
         +str hashed_password
-        +datetime created_at
     }
     class Business {
-        +UUID id
         +UUID owner_id
         +str name
         +str currency
-        +datetime created_at
     }
     class Account {
-        +UUID id
         +UUID business_id
         +str name
         +AccountType type
         +int opening_balance_cents
-        +datetime created_at
     }
     class Category {
-        +UUID id
         +UUID business_id
         +str name
         +CategoryKind kind
-        +datetime created_at
     }
     class Transaction {
-        +UUID id
         +UUID business_id
         +UUID account_id
         +UUID category_id
@@ -84,15 +82,14 @@ classDiagram
         +str currency
         +datetime occurred_at
         +str description
-        +datetime created_at
     }
 
     User "1" --> "*" Business : owns
     Business "1" --> "*" Account : has
     Business "1" --> "*" Category : has
     Business "1" --> "*" Transaction : records
-    Transaction "*" --> "1" Account : goes through
-    Transaction "*" --> "0..1" Category : optional tag
+    Account "1" --> "*" Transaction : goes through
+    Category "0..1" --> "*" Transaction : classifies
 ```
 
 **Notes (read this, it's the interesting part):**
@@ -118,20 +115,31 @@ One actor, one system boundary. Everything inside requires the owner to be
 signed in first — the API enforces this on every business endpoint (missing or
 foreign business → single 404, no peeking at other people's data).
 
+The nine use cases are grouped into three clusters to make the picture easier
+to scan: **Setup** (get signed in and create a business), **Finance** (manage
+accounts & categories, record and review transactions), and **AI guidance**
+(ask the assistant).
+
 ```mermaid
 flowchart LR
     Owner([Business Owner])
 
-    subgraph System["Bizora"]
+    subgraph Setup["Setup"]
         UC1["Sign up / Log in"]
         UC2["Create a business"]
-        UC3["View my businesses"]
-        UC4["Add & list accounts"]
-        UC5["Add & list categories"]
+        UC3["List businesses"]
+    end
+
+    subgraph Finance["Finance"]
+        UC4["Manage accounts"]
+        UC5["Manage categories"]
         UC6["Record a transaction"]
         UC7["View profit & loss"]
-        UC8["View transaction history (filtered)"]
-        UC9["Ask Bizora (AI assistant)"]
+        UC8["View transaction history"]
+    end
+
+    subgraph AI["AI guidance"]
+        UC9["Ask Bizora"]
     end
 
     Owner --- UC1
@@ -161,6 +169,10 @@ flowchart LR
 
 The core loop of the app: sign in, open a business, record a sale or expense,
 and watch the numbers move. This is the exact flow a user clicks through.
+
+The `.drawio` file is the hand-edited version: colors were stripped for a
+clean monochrome look, so start/end, actions, and the decision are told apart
+by shape alone (rounded pill / rectangle / diamond).
 
 ```mermaid
 flowchart TD
